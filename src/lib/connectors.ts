@@ -96,17 +96,20 @@ export const MOODLE_SCRIPT = `
 
   (async function () {
     try {
-      var list = await ajax('core_course_get_enrolled_courses_by_timeline_classification', {
-        offset: 0, limit: 0, classification: 'inprogress', sort: 'fullname', customfieldname: '', customfieldvalue: ''
-      });
-      var courses = (list && list.courses) || [];
-      if (!courses.length) {
-        list = await ajax('core_course_get_enrolled_courses_by_timeline_classification', {
-          offset: 0, limit: 0, classification: 'all', sort: 'fullname', customfieldname: '', customfieldvalue: ''
-        });
-        courses = (list && list.courses) || [];
+      // Every course, past ones too (the app sorts them into semesters).
+      var courses = [];
+      var kinds = ['allincludinghidden', 'all', 'inprogress'];
+      for (var k = 0; k < kinds.length && !courses.length; k++) {
+        try {
+          var list = await ajax('core_course_get_enrolled_courses_by_timeline_classification', {
+            offset: 0, limit: 0, classification: kinds[k], sort: 'fullname', customfieldname: '', customfieldvalue: ''
+          });
+          courses = (list && list.courses) || [];
+        } catch (e) {}
       }
-      courses = courses.slice(0, 30);
+      // Newest first; materials are read only for the newest ones, to keep the sync quick.
+      courses.sort(function (a, b) { return (b.startdate || 0) - (a.startdate || 0); });
+      var WITH_MATERIALS = 25;
 
       var now = Math.floor(Date.now() / 1000);
       var from = now - 7 * 86400, to = now + 150 * 86400;
@@ -124,8 +127,8 @@ export const MOODLE_SCRIPT = `
       var out = [];
       for (var i = 0; i < courses.length; i++) {
         var c = courses[i];
-        post({ type: 'progress', text: 'קורס ' + (i + 1) + ' מתוך ' + courses.length });
-        out.push({ id: c.id, name: c.fullname || c.shortname || '', shortname: c.shortname, idnumber: c.idnumber, category: c.coursecategory, start: c.startdate, end: c.enddate, url: c.viewurl || (base + '/course/view.php?id=' + c.id), sections: await contents(c) });
+        if (i < WITH_MATERIALS) post({ type: 'progress', text: 'קורס ' + (i + 1) + ' מתוך ' + Math.min(courses.length, WITH_MATERIALS) });
+        out.push({ id: c.id, name: c.fullname || c.shortname || '', shortname: c.shortname, idnumber: c.idnumber, category: c.coursecategory, start: c.startdate, end: c.enddate, url: c.viewurl || (base + '/course/view.php?id=' + c.id), sections: i < WITH_MATERIALS ? await contents(c) : null });
       }
 
       post({ type: 'moodle', snapshot: {

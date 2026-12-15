@@ -23,7 +23,8 @@ export interface MoodleEvent {
 
 export interface MoodleSnapshot {
   site: string;
-  courses: MoodleCourse[];
+  /** sections is null for courses whose materials were not read this time. */
+  courses: (Omit<MoodleCourse, 'sections'> & { sections: LmsSection[] | null })[];
   events: MoodleEvent[];
   /** The time range the events cover, unix seconds. */
   from: number;
@@ -161,7 +162,14 @@ export function applyMoodle(
       studyItems: items,
       lms: {
         ...data.lms,
-        moodle: { site: snap.site, syncedAt: now.toISOString(), courses: snap.courses.map(cleanCourse) },
+        moodle: {
+          site: snap.site,
+          syncedAt: now.toISOString(),
+          // Courses whose materials were not read this time keep the ones read before.
+          courses: snap.courses.map((c) =>
+            cleanCourse(c.sections ? { ...c, sections: c.sections } : { ...c, sections: data.lms?.moodle?.courses.find((o) => o.id === c.id)?.sections ?? [] }),
+          ),
+        },
       },
     },
     summary,
@@ -190,7 +198,7 @@ export function learnDigits(snap: MoodleSnapshot, now: Date): DigitMap | undefin
   return best ? digitMapFrom(best[0], termOf(now).part) : undefined;
 }
 
-export function moodleTerm(c: MoodleCourse, digits?: DigitMap): Term | undefined {
+export function moodleTerm(c: Omit<MoodleCourse, 'sections'>, digits?: DigitMap): Term | undefined {
   const texts = [c.category, c.shortname, c.idnumber, c.name].map((x) => plainText(x));
   const fallbackYear = c.start ? academicYear(new Date((c.start + 14 * 86400) * 1000)) : undefined;
   const fromText = termFromText(texts, fallbackYear, digits);
