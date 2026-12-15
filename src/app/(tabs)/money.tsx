@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Button, Card, Chip, Empty, Field, IconButton, money, Row, Screen, SectionTitle, Sheet, Toggle, Txt } from '../../components/ui';
-import { useData } from '../../state/DataProvider';
+import { useData, useWords } from '../../state/DataProvider';
 import { newId } from '../../state/storage';
 import type { Job, Shift } from '../../state/types';
 import { computeMonth, TAX_CONFIG } from '../../lib/salary';
@@ -12,6 +12,7 @@ const JOB_COLORS = ['work', 'projects', 'money', 'sport', 'calendar', 'exams'] a
 
 export default function MoneyScreen() {
   const { data, theme: t, upsert, updateSettings } = useData();
+  const w = useWords();
   const s = data.settings;
   const [month, setMonth] = useState(currentMonth());
   const [jobSheet, setJobSheet] = useState<{ open: boolean; job: Job | null }>({ open: false, job: null });
@@ -62,7 +63,7 @@ export default function MoneyScreen() {
 
       {data.jobs.length === 0 ? (
         <Card>
-          <Txt weight="bold" size={18}>בואי נוסיף את העבודות שלך</Txt>
+          <Txt weight="bold" size={18}>{w('בואי', 'בוא', 'בואו')} נוסיף את העבודות שלך</Txt>
           <Txt muted size={14} style={{ lineHeight: 21 }}>
             לכל עבודה: שכר לשעה או משכורת חודשית, ואחוז הפנסיה. אחר כך מדווחים משמרות (או לוחצים על שעון הנוכחות) והנטו מתעדכן לבד.
           </Txt>
@@ -122,7 +123,7 @@ export default function MoneyScreen() {
           {r.hasSecondaryIncome ? (
             <Card tint={t.dark ? '#2A2416' : '#FFF6DC'} style={{ borderWidth: 1.5, borderColor: t.colors.money }}>
               <Txt size={14} style={{ lineHeight: 21 }}>
-                <Txt weight="bold" size={14}>שימי לב: </Txt>
+                <Txt weight="bold" size={14}>{w('שימי לב', 'שים לב', 'חשוב לדעת')}: </Txt>
                 יש לך יותר ממעסיק אחד החודש. בלי תיאום מס, המעסיק השני עלול לנכות עד {Math.round(TAX_CONFIG.secondaryJobRate * 100)}% מס
                 – בערך {money(r.coordinationSavings)} יותר בחודש הזה. תיאום מס עושים באתר רשות המסים.
               </Txt>
@@ -274,7 +275,7 @@ function ShiftSheet({ visible, onClose, shift }: { visible: boolean; onClose: ()
   }, [visible, shift]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const save = () => {
-    if (!jobId) return setError('בחרי עבודה');
+    if (!jobId) return setError('צריך לבחור עבודה');
     const d = parseUserDate(date, today(), false);
     if (!d) return setError('תאריך לא תקין');
     const h = Number(hours.replace(',', '.'));
@@ -285,7 +286,7 @@ function ShiftSheet({ visible, onClose, shift }: { visible: boolean; onClose: ()
 
   return (
     <Sheet visible={visible} onClose={onClose} title={shift ? 'עריכת משמרת' : 'משמרת חדשה'}>
-      {hourly.length === 0 ? <Txt muted>משמרות הן לעבודות לפי שעה. הוסיפי עבודה כזאת קודם.</Txt> : null}
+      {hourly.length === 0 ? <Txt muted>משמרות הן לעבודות לפי שעה. צריך להוסיף עבודה כזאת קודם.</Txt> : null}
       <Row gap={8} style={{ flexWrap: 'wrap' }}>
         {hourly.map((j) => <Chip key={j.id} label={j.name} selected={jobId === j.id} onPress={() => setJobId(j.id)} />)}
       </Row>

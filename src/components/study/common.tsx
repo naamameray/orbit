@@ -47,7 +47,7 @@ export function StudyRow({
       <Pressable
         accessibilityRole="checkbox"
         accessibilityState={{ checked: item.done }}
-        accessibilityLabel={item.done ? `בטל סימון: ${item.title}` : `סמני כבוצע: ${item.title}`}
+        accessibilityLabel={item.done ? `ביטול סימון: ${item.title}` : `סימון כבוצע: ${item.title}`}
         onPress={() => upsert('studyItems', toggleStudy(item))}
         hitSlop={8}
         style={{

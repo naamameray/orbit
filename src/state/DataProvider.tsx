@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { buildTheme, Theme } from '../theme/themes';
 import { defaultData, loadLocal, loadRemote, saveLocal, saveRemote } from './storage';
 import type { AppData, CollectionKey, Settings } from './types';
+import { Words, wordsFor } from '../lib/words';
 
 export type SyncStatus = 'local' | 'synced' | 'saving' | 'offline';
 
@@ -136,6 +137,11 @@ export function useData(): DataState {
   const v = useContext(Ctx);
   if (!v) throw new Error('useData outside DataProvider');
   return v;
+}
+
+/** Phrases in the form the user chose (feminine, masculine or neutral). */
+export function useWords(): Words {
+  return wordsFor(useData().data.settings.address);
 }
 
 export function useTheme(): Theme {

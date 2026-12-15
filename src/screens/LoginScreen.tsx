@@ -123,9 +123,9 @@ export function LoginScreen() {
       setBusy(true);
       const err = await auth.sendReset(email);
       setBusy(false);
-      return setMessage(err ? { text: err } : { text: 'אם יש חשבון עם המייל הזה, שלחנו אליו קישור לאיפוס הסיסמה. בדקי גם בספאם.', good: true });
+      return setMessage(err ? { text: err } : { text: 'אם יש חשבון עם המייל הזה, שלחנו אליו קישור לאיפוס הסיסמה. כדאי לבדוק גם בספאם.', good: true });
     }
-    if (!password) return setMessage({ text: 'כתבי סיסמה' });
+    if (!password) return setMessage({ text: 'חסרה סיסמה' });
     if (mode === 'up') {
       const problem = passwordProblem(password);
       if (problem) return setMessage({ text: problem });
@@ -134,7 +134,7 @@ export function LoginScreen() {
     setMessage(null);
     const err = mode === 'in' ? await auth.signIn(email, password) : await auth.signUp(email, password);
     setBusy(false);
-    if (err) setMessage({ text: err, good: err.startsWith('נרשמת') });
+    if (err) setMessage({ text: err, good: err.startsWith('ההרשמה הצליחה') });
   };
 
   const emailField = (
@@ -162,7 +162,7 @@ export function LoginScreen() {
       <Shell>
         <Logo subtitle="איפוס סיסמה" />
         <Text style={{ fontFamily: FONT.regular, fontSize: 15, lineHeight: 22, color: t.muted, textAlign: 'center' }}>
-          כתבי את המייל שאיתו נרשמת, ונשלח אלייך קישור לבחירת סיסמה חדשה.
+          מה המייל שאיתו נרשמת? נשלח אליו קישור לבחירת סיסמה חדשה.
         </Text>
         {emailField}
         <Message text={message?.text ?? null} good={message?.good} />
@@ -196,7 +196,7 @@ export function LoginScreen() {
       <Primary text={mode === 'in' ? 'כניסה' : 'יצירת חשבון'} onPress={submit} busy={busy} />
       {mode === 'in' ? <LinkText text="שכחתי סיסמה" onPress={() => switchTo('forgot')} /> : null}
       <Text style={{ fontFamily: FONT.regular, fontSize: 13, color: t.muted, textAlign: 'center' }}>
-        המידע שלך נשמר בענן ורק את יכולה לראות אותו
+        המידע שלך נשמר בענן, ורק לך יש גישה אליו
       </Text>
     </Shell>
   );

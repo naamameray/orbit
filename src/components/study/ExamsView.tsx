@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Button, Card, Chip, Empty, Field, IconButton, ProgressBar, Row, Screen, SectionTitle, Sheet, Txt } from '../ui';
-import { useData } from '../../state/DataProvider';
+import { useData, useWords } from '../../state/DataProvider';
+import type { Words } from '../../lib/words';
 import { newId } from '../../state/storage';
 import type { Exam } from '../../state/types';
 import { daysBetween, parseUserDate, parseUserTime, shortDate, today } from '../../lib/dates';
@@ -9,17 +10,18 @@ import { courseColor } from './common';
 
 const LEVELS = [0, 25, 50, 75, 100];
 
-function readinessHint(daysLeft: number, readiness: number): string {
-  if (readiness >= 90) return 'את מוכנה. חזרה קלה ושינה טובה ✦';
+function readinessHint(daysLeft: number, readiness: number, w: Words): string {
+  if (readiness >= 90) return w('את מוכנה', 'אתה מוכן', 'מוכנות מלאה') + '. חזרה קלה ושינה טובה ✦';
   if (daysLeft <= 0) return 'בהצלחה היום!';
   const perDay = Math.ceil((100 - readiness) / Math.max(daysLeft, 1));
   if (perDay >= 25) return 'צפוף – כדאי להתחיל היום עם החומר הכי כבד';
-  return `בערך ${perDay}% מוכנות ביום ותגיעי מוכנה`;
+  return `בערך ${perDay}% מוכנות ביום, ו${w('תגיעי מוכנה', 'תגיע מוכן', 'מגיעים מוכנים')}`;
 }
 
 /** Exams, shown inside the study tab. Works without courses too, for people who only track exams. */
 export function ExamsView({ embedded }: { embedded?: boolean }) {
   const { data, theme: t, upsert } = useData();
+  const w = useWords();
   const [editing, setEditing] = useState<Exam | null>(null);
   const [adding, setAdding] = useState(false);
   const day = today();
@@ -34,7 +36,7 @@ export function ExamsView({ embedded }: { embedded?: boolean }) {
         <IconButton icon="plus" label="מבחן חדש" filled onPress={() => setAdding(true)} />
       </Row>
 
-      {upcoming.length === 0 ? <Empty text="אין מבחנים קרובים. הוסיפי את לוח המבחנים שלך עם +" /> : null}
+      {upcoming.length === 0 ? <Empty text="אין מבחנים קרובים. מוסיפים את לוח המבחנים עם +" /> : null}
 
       {upcoming.map((e) => {
         const left = daysBetween(day, e.date);
@@ -52,7 +54,7 @@ export function ExamsView({ embedded }: { embedded?: boolean }) {
             </Row>
             <Row style={{ justifyContent: 'space-between' }}>
               <Txt size={13} weight="medium">מוכנות {e.readiness}%</Txt>
-              <Txt size={12} muted>{readinessHint(left, e.readiness)}</Txt>
+              <Txt size={12} muted>{readinessHint(left, e.readiness, w)}</Txt>
             </Row>
             <ProgressBar value={e.readiness / 100} color={left <= 7 ? t.colors.exams : t.accent} />
             <Row gap={6} style={{ flexWrap: 'wrap' }}>

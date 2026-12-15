@@ -50,7 +50,7 @@ export function UpdateBanner() {
         onPress={() => window.location.reload()}
         style={{ paddingVertical: 10, paddingHorizontal: 16, alignItems: 'center' }}
       >
-        <Txt weight="bold" size={14} color="#FFFFFF">יש גרסה חדשה ✦ לחצי כאן לעדכון</Txt>
+        <Txt weight="bold" size={14} color="#FFFFFF">יש גרסה חדשה ✦ לעדכון – לוחצים כאן</Txt>
       </Pressable>
     </SafeAreaView>
   );

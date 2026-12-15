@@ -1,5 +1,6 @@
 import type { Shift, StudyItem, Task } from '../state/types';
 import { addDays, toISODate, today } from './dates';
+import type { Address } from './words';
 
 export const XP = {
   task: 20,
@@ -45,16 +46,21 @@ export interface LevelInfo {
   title: string;
 }
 
-const TITLES = ['טירונית חלל', 'מגלת כוכבים', 'נווטת', 'טייסת', 'חוקרת חלל', 'קפטנית', 'מפקדת צי', 'אגדה גלקטית'];
+const TITLES: Record<Address, string[]> = {
+  f: ['טירונית חלל', 'מגלת כוכבים', 'נווטת', 'טייסת', 'חוקרת חלל', 'קפטנית', 'מפקדת צי', 'אגדה גלקטית'],
+  m: ['טירון חלל', 'מגלה כוכבים', 'נווט', 'טייס', 'חוקר חלל', 'קפטן', 'מפקד צי', 'אגדה גלקטית'],
+  n: ['שיגור ראשון', 'גילוי כוכבים', 'ניווט', 'טיסה חופשית', 'חקר החלל', 'פיקוד', 'צי שלם', 'אגדה גלקטית'],
+};
 
-export function levelFromXp(xp: number): LevelInfo {
+export function levelFromXp(xp: number, address: Address = 'n'): LevelInfo {
   let level = 1;
   let rest = xp;
   while (rest >= xpForLevel(level)) {
     rest -= xpForLevel(level);
     level += 1;
   }
-  const title = TITLES[Math.min(Math.floor((level - 1) / 2), TITLES.length - 1)];
+  const titles = TITLES[address] ?? TITLES.n;
+  const title = titles[Math.min(Math.floor((level - 1) / 2), titles.length - 1)];
   return { level, into: rest, needed: xpForLevel(level), title };
 }
 

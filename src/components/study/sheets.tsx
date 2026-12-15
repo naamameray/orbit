@@ -125,7 +125,7 @@ export function StudyItemSheet({
   };
 
   const save = () => {
-    if (!course) return setError('בחרי קורס');
+    if (!course) return setError('צריך לבחור קורס');
     const mins = Number(minutes);
     if (!Number.isFinite(mins) || mins < 5 || mins > 600) return setError('זמן בין 5 ל־600 דקות');
     let dueDate: string | undefined;
@@ -160,7 +160,7 @@ export function StudyItemSheet({
   if (visible && data.courses.length === 0) {
     return (
       <Sheet visible={visible} onClose={onClose} title="קודם קורס">
-        <Txt>כדי להוסיף חומר צריך קורס אחד לפחות. הוסיפי קורס בלשונית "קורסים".</Txt>
+        <Txt>כדי להוסיף חומר צריך קורס אחד לפחות. אפשר להוסיף קורס בלשונית "קורסים".</Txt>
         <Button label="הבנתי" onPress={onClose} />
       </Sheet>
     );
@@ -233,7 +233,7 @@ export function StudySettingsSheet({ visible, onClose }: { visible: boolean; onC
           <Chip key={d} label={l} selected={s.studyDaysOff.includes(d)} onPress={() => toggleDay(d)} />
         ))}
       </Row>
-      <Txt size={13} muted>התוכנית מתעדכנת לבד: מה שלא הספקת עובר ליום הבא, ומטלות עם הגשה קרובה עולות קודם.</Txt>
+      <Txt size={13} muted>התוכנית מתעדכנת לבד: מה שלא מספיקים עובר ליום הבא, ומטלות עם הגשה קרובה עולות קודם.</Txt>
       <Button label="סיום" onPress={onClose} />
     </Sheet>
   );
@@ -273,7 +273,7 @@ export function ImportSheet({ visible, onClose }: { visible: boolean; onClose: (
         previewImport(events, data.courses, data.studyItems, today(), newId, (i) => COURSE_COLORS[i % COURSE_COLORS.length]),
       );
     } catch {
-      setError('לא הצלחתי לקרוא את הקובץ. נסי שוב.');
+      setError('לא הצלחתי לקרוא את הקובץ. כדאי לנסות שוב.');
     } finally {
       setBusy(false);
     }
@@ -305,7 +305,7 @@ export function ImportSheet({ visible, onClose }: { visible: boolean; onClose: (
             <Txt size={13} muted>עובד עם כל מודל בכל מוסד, וגם עם קבצי ‎.ics‎ ממערכות אחרות. אפשר לייבא שוב מתי שרוצים – מה שכבר קיים לא יוכפל.</Txt>
           </View>
           {error ? <Txt size={14} color={t.danger}>{error}</Txt> : null}
-          <Button label={busy ? 'קוראת…' : 'בחירת קובץ'} icon="calendar" disabled={busy} onPress={pick} />
+          <Button label={busy ? 'רגע…' : 'בחירת קובץ'} icon="calendar" disabled={busy} onPress={pick} />
         </>
       ) : (
         <>

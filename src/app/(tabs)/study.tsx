@@ -165,7 +165,7 @@ function PlanView({ onGoCourses }: { onGoCourses: () => void }) {
         הימים הבאים
       </SectionTitle>
 
-      {shown.length === 0 ? <Empty text="אין עוד חומר מתוכנן. הוסיפי הרצאות ומטלות, או ייבאי ממודל." /> : null}
+      {shown.length === 0 ? <Empty text="אין עוד חומר מתוכנן. אפשר להוסיף הרצאות ומטלות, או להתחבר למודל." /> : null}
 
       {shown.map((d) => (
         <View key={d.date} style={{ gap: 8 }}>
@@ -210,7 +210,7 @@ function CoursesView() {
           <IconButton icon="plus" label="קורס חדש" filled onPress={() => setAddingCourse(true)} />
         </Row>
       </Row>
-      {data.courses.length === 0 ? <Empty text="עוד אין קורסים. הוסיפי עם + או ייבאי את המטלות ממודל." /> : null}
+      {data.courses.length === 0 ? <Empty text="עוד אין קורסים. מוסיפים עם +, או מתחברים למודל." /> : null}
 
       {data.courses.map((c) => {
         const items = data.studyItems.filter((i) => i.courseId === c.id);

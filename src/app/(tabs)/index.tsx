@@ -5,7 +5,7 @@ import { Button, Card, Empty, money, ProgressBar, Row, Screen, SectionTitle, Txt
 import { Icon } from '../../components/Icon';
 import { TaskRow } from '../../components/TaskRow';
 import { TaskSheet } from '../../components/TaskSheet';
-import { useData } from '../../state/DataProvider';
+import { useData, useWords } from '../../state/DataProvider';
 import { isOn } from '../../state/modules';
 import type { Task } from '../../state/types';
 import { levelFromXp, streak, taskXp, totalXp, xpLabel } from '../../lib/gamification';
@@ -16,13 +16,14 @@ import { minutesLabel, StudyRow } from '../../components/study/common';
 
 export default function TodayScreen() {
   const { data, theme: t, upsert } = useData();
+  const w = useWords();
   const s = data.settings;
   const [editing, setEditing] = useState<Task | null>(null);
   const [adding, setAdding] = useState(false);
   const day = today();
 
   const xp = totalXp(data.tasks, data.shifts, data.studyItems);
-  const lvl = levelFromXp(xp);
+  const lvl = levelFromXp(xp, s.address);
   const fire = streak(data.tasks, day, data.studyItems);
 
   const studyToday = useMemo(() => {
@@ -97,7 +98,7 @@ export default function TodayScreen() {
         היום שלך
       </SectionTitle>
       {rest.length === 0 && !boss ? (
-        <Empty text="אין משימות להיום. הוסיפי משהו – או תיהני מיום פנוי ✦" />
+        <Empty text={w('אין משימות להיום. הוסיפי משהו – או תיהני מיום פנוי ✦', 'אין משימות להיום. הוסף משהו – או תיהנה מיום פנוי ✦', 'אין משימות להיום. אפשר להוסיף משהו – או ליהנות מיום פנוי ✦')} />
       ) : (
         rest.map((task) => <TaskRow key={task.id} task={task} onEdit={setEditing} showDate={task.date !== day} />)
       )}

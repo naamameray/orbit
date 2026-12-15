@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { Button, Card, Chip, Field, Row, Screen, Toggle, Txt } from '../components/ui';
-import { useData } from '../state/DataProvider';
+import { useData, useWords } from '../state/DataProvider';
+import { ADDRESS_OPTIONS } from '../lib/words';
 import { MODULES, PERSONAS } from '../state/modules';
 import type { ModuleId, Persona } from '../state/types';
 import type { ThemeId } from '../theme/themes';
@@ -9,6 +10,7 @@ import { ThemePicker } from '../components/ThemePicker';
 
 export function OnboardingScreen() {
   const { data, updateSettings, theme } = useData();
+  const w = useWords();
   const s = data.settings;
   const [step, setStep] = useState(0);
   const [name, setName] = useState(s.name);
@@ -25,11 +27,17 @@ export function OnboardingScreen() {
 
       {step === 0 && (
         <>
-          <Txt weight="black" size={30}>ברוכה הבאה ל-Orbit ✦</Txt>
+          <Txt weight="black" size={30}>{w('ברוכה הבאה', 'ברוך הבא', 'ברוכים הבאים')} ל-Orbit ✦</Txt>
           <Txt muted size={16} style={{ lineHeight: 24 }}>
-            כל התחומים בחיים שלך מסתובבים סביבך – ואת מנהלת אותם כמו משחק. כל משימה שסוגרים נותנת נקודות, ועולים רמות.
+            כל התחומים בחיים שלך מסתובבים סביבך – {w('ואת מנהלת', 'ואתה מנהל', 'ומנהלים')} אותם כמו משחק. כל משימה שסוגרים נותנת נקודות, ועולים רמות.
           </Txt>
-          <Field label="איך לקרוא לך?" value={name} onChangeText={setName} placeholder="השם שלך" />
+          <Field label="איך לקרוא לך?" value={name} onChangeText={setName} placeholder="שם או כינוי" hint="אפשר שם, כינוי – מה שנוח" />
+          <Txt weight="medium" size={14}>באיזו לשון לפנות?</Txt>
+          <Row gap={8} style={{ flexWrap: 'wrap' }}>
+            {ADDRESS_OPTIONS.map((o) => (
+              <Chip key={o.id} label={o.label} selected={s.address === o.id} onPress={() => updateSettings({ address: o.id })} />
+            ))}
+          </Row>
           <Button label="המשך" onPress={() => { updateSettings({ name: name.trim() }); setStep(1); }} />
         </>
       )}
@@ -38,7 +46,7 @@ export function OnboardingScreen() {
         <>
           <Txt weight="black" size={26}>אילו כוכבים במסלול שלך?</Txt>
           <Txt muted size={15} style={{ lineHeight: 22 }}>
-            בחרי מה רלוונטי לך. אפשר לשנות בכל רגע מההגדרות, והאפליקציה מסתדרת סביב מה שבחרת.
+            מה רלוונטי לך? אפשר לשנות בכל רגע מההגדרות, והאפליקציה מסתדרת סביב הבחירה.
           </Txt>
           <Row style={{ flexWrap: 'wrap' }} gap={8}>
             {PERSONAS.map((p) => (
@@ -71,7 +79,7 @@ export function OnboardingScreen() {
       {step === 2 && (
         <>
           <Txt weight="black" size={26}>איך שזה ייראה אצלך</Txt>
-          <Txt muted size={15}>בחרי ערכת צבעים. אפשר להחליף בכל רגע בהגדרות.</Txt>
+          <Txt muted size={15}>בוחרים ערכת צבעים. אפשר להחליף בכל רגע בהגדרות.</Txt>
           <ThemePicker
             themeId={s.theme}
             customAccent={s.customAccent}

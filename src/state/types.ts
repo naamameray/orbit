@@ -89,6 +89,8 @@ export interface Settings {
   studyMinutesPerDay: number;
   /** Days of the week with no studying (0 = Sunday … 6 = Saturday). */
   studyDaysOff: number[];
+  /** How the app addresses the user: feminine, masculine or neutral. */
+  address: 'f' | 'm' | 'n';
   /** The user's Moodle address, e.g. https://moodle.jct.ac.il */
   moodleSite: string;
 }

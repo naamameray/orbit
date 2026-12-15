@@ -20,6 +20,10 @@ interface AuthState {
   recovering: boolean;
   setNewPassword(password: string): Promise<string | null>;
   cancelRecovery(): void;
+  /** Starts an email change; Supabase sends a confirmation link. Returns { error } or { info }. */
+  changeEmail(email: string): Promise<{ error?: string; info?: string }>;
+  /** Checks the current password, then sets a new one. Returns an error message or null. */
+  changePassword(current: string, next: string): Promise<string | null>;
 }
 
 const Ctx = createContext<AuthState | null>(null);
@@ -28,14 +32,14 @@ const Ctx = createContext<AuthState | null>(null);
 function hebrewError(message: string): string {
   const m = message.toLowerCase();
   if (m.includes('invalid login')) return 'המייל או הסיסמה לא נכונים';
-  if (m.includes('already registered')) return 'כבר יש חשבון עם המייל הזה – נסי להתחבר';
+  if (m.includes('already registered')) return 'כבר יש חשבון עם המייל הזה – אפשר להתחבר';
   if (m.includes('password should be')) return 'הסיסמה צריכה להיות לפחות 6 תווים';
-  if (m.includes('email not confirmed')) return 'צריך לאשר את המייל – בדקי את תיבת הדואר';
+  if (m.includes('email not confirmed')) return 'צריך לאשר את המייל – הקישור נמצא בתיבת הדואר';
   if (m.includes('valid email') || m.includes('invalid format')) return 'כתובת המייל לא תקינה';
   if (m.includes('network') || m.includes('fetch')) return 'אין חיבור לאינטרנט';
-  if (m.includes('rate limit') || m.includes('security purposes')) return 'יותר מדי ניסיונות – חכי דקה ונסי שוב';
+  if (m.includes('rate limit') || m.includes('security purposes')) return 'יותר מדי ניסיונות – כדאי לחכות דקה ולנסות שוב';
   if (m.includes('same as the old') || m.includes('different from the old')) return 'הסיסמה החדשה צריכה להיות שונה מהקודמת';
-  if (m.includes('weak') || m.includes('pwned') || m.includes('leaked')) return 'הסיסמה הזאת חלשה או דלפה בעבר – בחרי אחרת';
+  if (m.includes('weak') || m.includes('pwned') || m.includes('leaked')) return 'הסיסמה הזאת חלשה או דלפה בעבר – צריך לבחור אחרת';
   return 'משהו השתבש: ' + message;
 }
 
@@ -78,7 +82,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         options: { emailRedirectTo: appUrl() },
       });
       if (error) return hebrewError(error.message);
-      if (!data.session) return 'נרשמת! שלחנו לך מייל אישור – אשרי אותו ואז התחברי';
+      if (!data.session) return 'ההרשמה הצליחה! שלחנו מייל אישור – אחרי האישור אפשר להתחבר';
       return null;
     },
     async signOut() {
@@ -101,6 +105,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     },
     cancelRecovery() {
       setRecovering(false);
+    },
+    async changeEmail(email) {
+      if (!supabase) return { error: 'אין חשבון בענן' };
+      const next = email.trim();
+      if (next.toLowerCase() === (session?.user.email ?? '').toLowerCase()) return { error: 'זה כבר המייל של החשבון' };
+      const { error } = await supabase.auth.updateUser({ email: next }, { emailRedirectTo: appUrl() });
+      if (error) return { error: hebrewError(error.message) };
+      return { info: `שלחנו קישור אישור אל ${next}. המייל יתחלף אחרי שלוחצים עליו (לפעמים נשלח קישור גם לכתובת הנוכחית).` };
+    },
+    async changePassword(current, next) {
+      if (!supabase || !session?.user.email) return 'אין חשבון בענן';
+      const problem = passwordProblem(next);
+      if (problem) return problem;
+      const check = await supabase.auth.signInWithPassword({ email: session.user.email, password: current });
+      if (check.error) return 'הסיסמה הנוכחית לא נכונה';
+      const { error } = await supabase.auth.updateUser({ password: next });
+      return error ? hebrewError(error.message) : null;
     },
   };
 

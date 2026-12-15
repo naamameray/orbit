@@ -51,7 +51,7 @@ export function Connections() {
 
       {editing ? (
         <View style={{ gap: 10 }}>
-          <Txt size={13} muted>באיזה מוסד את לומדת? בוחרים, או כותבים את כתובת המודל.</Txt>
+          <Txt size={13} muted>באיזה מוסד לומדים? בוחרים מהרשימה, או כותבים את כתובת המודל.</Txt>
           <Row gap={8} style={{ flexWrap: 'wrap' }}>
             {MOODLE_PRESETS.map((p) => (
               <Chip key={p.url} label={p.name} selected={site === p.url} onPress={() => saveSite(p.url)} />

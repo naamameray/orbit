@@ -27,7 +27,7 @@ export function TaskRow({ task, onEdit, showDate }: { task: Task; onEdit: (t: Ta
       <Pressable
         accessibilityRole="checkbox"
         accessibilityState={{ checked: task.done }}
-        accessibilityLabel={task.done ? `בטל סימון: ${task.title}` : `סמני כבוצע: ${task.title}`}
+        accessibilityLabel={task.done ? `ביטול סימון: ${task.title}` : `סימון כבוצע: ${task.title}`}
         onPress={toggle}
         hitSlop={8}
         style={{

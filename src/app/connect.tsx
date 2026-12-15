@@ -8,7 +8,7 @@ import type { WebViewProps } from 'react-native-webview';
 // The package's class typings do not line up with React 19's; the component itself is fine.
 const Browser = WebView as unknown as React.ComponentType<WebViewProps & { ref?: React.Ref<WebView> }>;
 import { Button, Card, IconButton, Row, Txt } from '../components/ui';
-import { useData } from '../state/DataProvider';
+import { useData, useWords } from '../state/DataProvider';
 import { newId } from '../state/storage';
 import { COURSE_COLORS } from '../components/study/common';
 import { ConnectorId, ConnectorMessage, LEVNET_URL, LEVNET_SCRIPT, MOODLE_SCRIPT } from '../lib/connectors';
@@ -41,6 +41,7 @@ export default function ConnectScreen() {
   const source: ConnectorId = params.source === 'levnet' ? 'levnet' : 'moodle';
   const viewOnly = typeof params.url === 'string' && params.url.length > 0;
   const { data, theme: t, replaceAll } = useData();
+  const w = useWords();
   const dataRef = useRef(data);
   dataRef.current = data;
   const web = useRef<WebView>(null);
@@ -110,7 +111,7 @@ export default function ConnectScreen() {
       </Row>
       {!viewOnly && phase === 'login' ? (
         <Txt size={13} muted style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
-          היכנסי כרגיל, עם האימות הדו־שלבי. הסיסמה נשארת אצל {title} – האפליקציה לא רואה אותה.
+          {w('היכנסי', 'היכנס', 'נכנסים')} כרגיל, עם האימות הדו־שלבי. הסיסמה נשארת אצל {title} – האפליקציה לא רואה אותה.
         </Txt>
       ) : null}
       <View style={{ flex: 1 }}>
@@ -141,7 +142,7 @@ export default function ConnectScreen() {
             {phase === 'syncing' ? (
               <Row gap={10}>
                 <ActivityIndicator color={t.accent} />
-                <Txt weight="medium">{progress || `קוראת מ${title}…`}</Txt>
+                <Txt weight="medium">{progress || `קריאת נתונים מ${title}…`}</Txt>
               </Row>
             ) : phase === 'done' ? (
               <>

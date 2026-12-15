@@ -20,6 +20,7 @@ export function defaultData(): AppData {
       studyMinutesPerDay: 120,
       studyDaysOff: [6],
       moodleSite: '',
+      address: 'n',
     },
     tasks: [],
     exams: [],

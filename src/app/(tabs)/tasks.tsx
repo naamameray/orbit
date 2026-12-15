@@ -85,7 +85,7 @@ export default function TasksScreen() {
 
       <SectionTitle>{list.length} משימות</SectionTitle>
       {list.length === 0 ? (
-        <Empty text={filter === 'done' ? 'עוד לא סגרת משימות. הראשונה בדרך!' : 'אין כאן משימות. לחצי על + כדי להוסיף'} />
+        <Empty text={filter === 'done' ? 'עוד לא סגרת משימות. הראשונה בדרך!' : 'אין כאן משימות. מוסיפים עם +'} />
       ) : (
         list.map((task) => <TaskRow key={task.id} task={task} onEdit={setEditing} showDate={filter !== 'day'} />)
       )}

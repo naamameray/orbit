@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Platform, View } from 'react-native';
-import { Button, Card, Field, Row, Screen, SectionTitle, Toggle, Txt } from '../../components/ui';
+import { Button, Card, Chip, Field, Row, Screen, SectionTitle, Toggle, Txt } from '../../components/ui';
+import { AccountSheet } from '../../components/AccountSheet';
+import { ADDRESS_OPTIONS } from '../../lib/words';
 import { Icon } from '../../components/Icon';
 import { ThemePicker } from '../../components/ThemePicker';
 import { useAuth } from '../../state/AuthProvider';
@@ -14,6 +16,7 @@ export default function SettingsScreen() {
   const s = data.settings;
   const [points, setPoints] = useState(String(s.creditPoints));
   const [name, setName] = useState(s.name);
+  const [account, setAccount] = useState<'email' | 'password' | null>(null);
 
   const syncText = {
     local: 'מצב מקומי – המידע נשמר רק במכשיר הזה',
@@ -34,10 +37,27 @@ export default function SettingsScreen() {
             <Txt size={13} muted>{syncText}</Txt>
           </View>
         </Row>
-        <Field label="השם שלך" value={name} onChangeText={setName} />
-        {name.trim() !== s.name ? <Button small label="שמירת השם" onPress={() => updateSettings({ name: name.trim() })} /> : null}
-        {auth.mode === 'cloud' ? <Button small variant="ghost" label="התנתקות" onPress={auth.signOut} /> : null}
+        {auth.mode === 'cloud' ? (
+          <Row gap={8} style={{ flexWrap: 'wrap' }}>
+            <Button small variant="soft" label="שינוי מייל" onPress={() => setAccount('email')} />
+            <Button small variant="soft" label="שינוי סיסמה" onPress={() => setAccount('password')} />
+            <Button small variant="ghost" label="התנתקות" onPress={auth.signOut} />
+          </Row>
+        ) : null}
       </Card>
+
+      <SectionTitle>איך לפנות</SectionTitle>
+      <Card>
+        <Field label="שם או כינוי" value={name} onChangeText={setName} placeholder="מה שנוח" />
+        {name.trim() !== s.name ? <Button small label="שמירה" onPress={() => updateSettings({ name: name.trim() })} /> : null}
+        <Txt weight="medium" size={14}>לשון פנייה</Txt>
+        <Row gap={8} style={{ flexWrap: 'wrap' }}>
+          {ADDRESS_OPTIONS.map((o) => (
+            <Chip key={o.id} label={o.label} selected={s.address === o.id} onPress={() => updateSettings({ address: o.id })} />
+          ))}
+        </Row>
+      </Card>
+      <AccountSheet mode={account} onClose={() => setAccount(null)} />
 
       <SectionTitle>ערכת צבעים</SectionTitle>
       <ThemePicker
