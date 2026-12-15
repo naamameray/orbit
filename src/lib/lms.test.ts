@@ -114,7 +114,7 @@ describe('semesters and old exams', () => {
         { id: 2, name: 'ב', url: '', sections: [], start: ts(2026, 10, 18, 0, 0), end: ts(2027, 2, 1, 0, 0) },
       ],
     };
-    const base: AppData = { ...defaultData(), courses: [{ id: 'b', name: 'ב', color: 'study', term: { year: 5786, part: 'b' } }] };
+    const base: AppData = { ...defaultData(), courses: [{ id: 'b', name: 'ב', color: 'study', term: { year: 5786, part: 'b' }, termManual: true }] };
     const r = applyMoodle(base, s, now, id, color);
     expect(r.data.courses.find((c) => c.name === 'א')!.term).toEqual({ year: 5787, part: 'a' });
     expect(r.data.courses.find((c) => c.id === 'b')!.term).toEqual({ year: 5786, part: 'b' });
@@ -135,4 +135,54 @@ describe('semesters and old exams', () => {
     const r = applyPortal(data, { tests, grades: null }, now, id);
     expect(r.data.exams.map((e) => e.course).sort()).toEqual(['ידני', 'קורס עכשווי']);
   });
+});
+
+describe('college course codes and passed courses', () => {
+  it('reads the semester from the course code and trims the code from the name', () => {
+    const s: MoodleSnapshot = { site: 'x', events: [], from: 0, to: 1, courses: [
+      { id: 7, name: '156336.2.5787 - רשתות מחשבים מתקדמות', url: '', sections: [], start: ts(2023, 3, 1, 0, 0) },
+    ] };
+    const r = applyMoodle(defaultData(), s, now, id, color);
+    expect(r.data.courses[0]).toMatchObject({ name: 'רשתות מחשבים מתקדמות', term: { year: 5787, part: 'b' } });
+  });
+
+  it('renames a course saved with its code, and fixes a wrong automatic semester', () => {
+    const base: AppData = { ...defaultData(), courses: [
+      { id: 'n', name: '156336.2.5787 - רשתות', color: 'study', externalId: 'moodle:7', term: { year: 5784, part: 'a' } },
+    ] };
+    const s: MoodleSnapshot = { site: 'x', events: [], from: 0, to: 1, courses: [{ id: 7, name: '156336.2.5787 - רשתות', url: '', sections: [] }] };
+    const r = applyMoodle(base, s, now, id, color);
+    expect(r.data.courses[0]).toMatchObject({ id: 'n', name: 'רשתות', term: { year: 5787, part: 'b' } });
+  });
+
+  it('does not bring exams of courses already passed, and removes ones imported before', () => {
+    const data: AppData = { ...defaultData(),
+      courses: [{ id: 'p', name: 'הסתברות', color: 'study', term: { year: 5786, part: 'b' } }],
+      exams: [{ id: 'old', course: 'הסתברות', courseId: 'p', date: '2026-12-18', readiness: 0, externalId: "levnet:הסתברות:מועד א'" }],
+    };
+    const tests = { tests: [
+      { courseName: 'הסתברות', testTimeTypeName: "מועד ב'", startDate: '2026-12-18T09:00:00' },
+      { courseName: 'רשתות', testTimeTypeName: "מועד א'", startDate: '2027-01-30T09:00:00' },
+    ] };
+    const grades = { items: [{ courseName: 'הסתברות', finalGrade: 81, academicYearName: 'תשפ"ו', semesterName: "סמסטר ב'" }] };
+    const r = applyPortal(data, { tests, grades }, now, id);
+    expect(r.data.exams.map((e) => e.course)).toEqual(['רשתות']);
+  });
+});
+
+it('learns what the code digits mean from the courses active now', () => {
+  // Today is in semester A; the course with assignments now is coded ".2." – so here 2 means A.
+  const s: MoodleSnapshot = { site: 'x', from: 0, to: 1,
+    courses: [
+      { id: 1, name: '156336.2.5787 - רשתות', url: '', sections: [] },
+      { id: 2, name: '120701.2.5786 - הסתברות', url: '', sections: [] },
+      { id: 3, name: '120800.3.5787 - קומפילציה', url: '', sections: [] },
+    ],
+    events: [{ id: 9, name: 'תרגול 7', courseId: 1, timesort: ts(2026, 12, 20) }],
+  };
+  const r = applyMoodle(defaultData(), s, now, id, color);
+  const term = (n: string) => r.data.courses.find((c) => c.name === n)!.term;
+  expect(term('רשתות')).toEqual({ year: 5787, part: 'a' });
+  expect(term('הסתברות')).toEqual({ year: 5786, part: 'a' });
+  expect(term('קומפילציה')).toEqual({ year: 5787, part: 'b' });
 });

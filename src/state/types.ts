@@ -34,6 +34,8 @@ export interface Course {
   externalId?: string;
   /** Year and semester, e.g. תשפ"ז semester A. */
   term?: Term;
+  /** Set when the user chose the term; syncs then leave it alone. */
+  termManual?: boolean;
   /** Hidden from lists, the plan and the home screen (kept so Moodle sync does not bring it back). */
   archived?: boolean;
 }
@@ -118,6 +120,10 @@ export interface MoodleCourse {
   name: string;
   url: string;
   sections: LmsSection[];
+  /** Course details from Moodle that often name the year and semester. */
+  shortname?: string;
+  idnumber?: string;
+  category?: string;
   /** Course dates from Moodle, unix seconds. */
   start?: number;
   end?: number;

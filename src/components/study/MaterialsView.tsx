@@ -5,6 +5,7 @@ import { Card, Empty, Row, SectionTitle, Txt } from '../ui';
 import { useData } from '../../state/DataProvider';
 import type { LmsMaterial } from '../../state/types';
 import { moodleCourseKey } from '../../lib/lms';
+import { courseDisplayName } from '../../lib/semester';
 import { courseColor } from './common';
 import { Connections } from './Connections';
 
@@ -50,7 +51,7 @@ export function MaterialsView() {
                 >
                   <Row gap={8}>
                     <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: courseColor(t, mine) }} />
-                    <Txt weight="bold" size={16} style={{ flex: 1 }}>{c.name}</Txt>
+                    <Txt weight="bold" size={16} style={{ flex: 1 }}>{courseDisplayName(c.name)}</Txt>
                     <Txt size={12} muted>{count} פריטים</Txt>
                   </Row>
                 </Pressable>
@@ -90,7 +91,7 @@ export function MaterialsView() {
             {grades.map((g, i) => (
               <Row key={i} style={{ justifyContent: 'space-between' }}>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Txt weight="medium">{g.course}</Txt>
+                  <Txt weight="medium">{courseDisplayName(g.course)}</Txt>
                   {g.year || g.semester ? <Txt size={12} muted>{[g.year, g.semester].filter(Boolean).join(' · ')}</Txt> : null}
                 </View>
                 <Txt weight="black" size={18} color={Number(g.grade) >= 60 ? t.colors.money : g.grade ? t.danger : t.muted}>{g.grade ?? '—'}</Txt>

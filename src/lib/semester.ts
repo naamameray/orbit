@@ -93,3 +93,90 @@ export function isCurrentTerm(term: Term | undefined, now: Date): boolean {
   const cur = termOf(now);
   return term.year === cur.year && (term.part === cur.part || term.part === 'year');
 }
+
+const LETTER_VALUES: Record<string, number> = {
+  א: 1, ב: 2, ג: 3, ד: 4, ה: 5, ו: 6, ז: 7, ח: 8, ט: 9, י: 10, כ: 20, ך: 20, ל: 30, מ: 40, ם: 40, נ: 50, ן: 50,
+  ס: 60, ע: 70, פ: 80, ף: 80, צ: 90, ץ: 90, ק: 100, ר: 200, ש: 300, ת: 400,
+};
+
+function gematria(letters: string): number {
+  return [...letters].reduce((s, ch) => s + (LETTER_VALUES[ch] ?? 0), 0);
+}
+
+/** A Hebrew academic year written in text: תשפ"ז, תשפז, 5787, or 2026-2027 / 2026/27. */
+export function yearFromText(text: string): number | undefined {
+  const heb = text.match(/(?:^|[^א-ת])(ת[א-ת]{0,2})["״׳']?([א-ת])(?=$|[^א-ת])/);
+  if (heb) {
+    const n = gematria(heb[1] + heb[2]);
+    if (n >= 760 && n <= 820) return 5000 + n;
+  }
+  const full = text.match(/\b(57[6-9]\d)\b/);
+  if (full) return Number(full[1]);
+  const range = text.match(/\b(20[2-4]\d)\s*[-–/]\s*(?:20)?([2-4]\d)\b/);
+  if (range && (Number(range[2]) === (Number(range[1]) + 1) % 100)) return Number(range[1]) + 3761;
+  return undefined;
+}
+
+/** "סמסטר א'", "סמ' ב", "Semester B", "קיץ", "שנתי". */
+export function partFromText(text: string): TermPart | undefined {
+  if (/קיץ|summer/i.test(text)) return 'summer';
+  if (/שנתי|annual|yearly/i.test(text)) return 'year';
+  const he = text.match(/סמ(?:סטר)?['׳"]?\s*([אב])(?=$|[^א-ת])/);
+  if (he) return he[1] === 'א' ? 'a' : 'b';
+  const en = text.match(/\bsem(?:ester)?\.?\s*([AB12])\b/i);
+  if (en) return /[A1]/i.test(en[1]) ? 'a' : 'b';
+  return undefined;
+}
+
+/** Which semester each digit in a course code stands for. Institutions differ. */
+export type DigitMap = Record<string, TermPart>;
+
+export const DEFAULT_DIGITS: DigitMap = { '1': 'a', '2': 'b', '3': 'summer', '4': 'year' };
+
+/** The digit and year in a code like "156336.2.5787". */
+export function courseCode(text: string): { digit: string; year: number } | undefined {
+  const m = text.match(/(?:^|\D)\d{3,8}\.([1-4])\.(5[78]\d\d)(?!\d)/);
+  return m ? { digit: m[1], year: Number(m[2]) } : undefined;
+}
+
+/**
+ * Learns the digits from one known pair: the digit of the courses active right
+ * now stands for the current semester, and the others follow in order (A, B, summer).
+ */
+export function digitMapFrom(currentDigit: string, currentPart: TermPart): DigitMap {
+  const order: TermPart[] = ['a', 'b', 'summer'];
+  const at = order.indexOf(currentPart === 'year' ? 'a' : currentPart);
+  const map: DigitMap = { '4': 'year' };
+  for (const d of ['1', '2', '3']) map[d] = order[(at + Number(d) - Number(currentDigit) + 30) % 3];
+  return map;
+}
+
+/** Course codes like "156336.2.5787": course number, semester digit, Hebrew year. */
+export function termFromCourseCode(text: string, digits: DigitMap = DEFAULT_DIGITS): Term | undefined {
+  const c = courseCode(text);
+  return c ? { year: c.year, part: digits[c.digit] ?? DEFAULT_DIGITS[c.digit] } : undefined;
+}
+
+/** "156336.2.5787 - רשתות מחשבים" → "רשתות מחשבים". */
+export function courseDisplayName(name: string): string {
+  const cleaned = name.replace(/^\s*\d{3,8}(?:\.\d){0,1}(?:\.\d{4})?\s*[-–:]\s*/, '').replace(/\s*[-–]\s*\d{3,8}\.\d\.\d{4}\s*$/, '').trim();
+  return cleaned || name;
+}
+
+/**
+ * The term written in course details (category, code, name). Needs the
+ * semester; the year may come from the text or, failing that, the fallback.
+ */
+export function termFromText(texts: (string | undefined)[], fallbackYear?: number, digits?: DigitMap): Term | undefined {
+  let year: number | undefined;
+  let part: TermPart | undefined;
+  for (const t of texts) {
+    if (!t) continue;
+    const coded = termFromCourseCode(t, digits);
+    if (coded) return coded;
+    year ??= yearFromText(t);
+    part ??= partFromText(t);
+  }
+  year ??= fallbackYear;
+  return year && part ? { year, part } : undefined;
+}

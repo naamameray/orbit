@@ -8,7 +8,7 @@ import { buildPlan, KIND_LABELS, KIND_PLURALS } from '../../lib/planner';
 import { dayLetter, daysBetween, shortDate, today } from '../../lib/dates';
 import { courseColor, minutesLabel, StudyRow } from '../../components/study/common';
 import { isCurrentTerm, termLabel, termRank } from '../../lib/semester';
-import { CourseSheet, ImportSheet, StudyItemSheet, StudySettingsSheet } from '../../components/study/sheets';
+import { AssignTermSheet, CourseSheet, ImportSheet, StudyItemSheet, StudySettingsSheet } from '../../components/study/sheets';
 import { ExamsView } from '../../components/study/ExamsView';
 import { Connections } from '../../components/study/Connections';
 import { MaterialsView } from '../../components/study/MaterialsView';
@@ -202,6 +202,7 @@ function CoursesView() {
   const [addTo, setAddTo] = useState<string | null>(null);
   const [editing, setEditing] = useState<StudyItem | null>(null);
   const [importing, setImporting] = useState(false);
+  const [assigning, setAssigning] = useState(false);
   const day = today();
   const now = new Date();
   const visible = data.courses.filter((c) => !c.archived);
@@ -249,6 +250,7 @@ function CoursesView() {
                   {isOpen ? '▾' : '◂'} {g.label}{g.current ? ' · עכשיו' : ''} ({g.courses.length})
                 </Txt>
               </Pressable>
+              {g.key === 'none' ? <Button small variant="soft" label="שיוך לסמסטר" onPress={() => setAssigning(true)} /> : null}
               {!g.current ? <Button small variant="ghost" label="הסתרת כולם" onPress={() => hideAll(g.courses)} /> : null}
             </Row>
             {isOpen ? g.courses.map(renderCourse) : null}
@@ -279,6 +281,7 @@ function CoursesView() {
       <StudyItemSheet visible={!!addTo} onClose={() => setAddTo(null)} courseId={addTo ?? undefined} />
       <StudyItemSheet visible={!!editing} onClose={() => setEditing(null)} item={editing} />
       <ImportSheet visible={importing} onClose={() => setImporting(false)} />
+      <AssignTermSheet visible={assigning} onClose={() => setAssigning(false)} courses={visible.filter((c) => !c.term)} />
     </>
   );
 

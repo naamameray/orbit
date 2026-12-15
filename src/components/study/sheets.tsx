@@ -39,7 +39,8 @@ export function CourseSheet({ visible, onClose, course }: { visible: boolean; on
     const n = name.trim();
     if (!n) return setError('איך קוראים לקורס?');
     if (data.courses.some((c) => c.id !== course?.id && c.name.trim() === n)) return setError('כבר יש קורס בשם הזה');
-    upsert('courses', { ...(course ?? {}), id: course?.id ?? newId(), name: n, color, term });
+    const changed = JSON.stringify(term ?? null) !== JSON.stringify(course?.term ?? null);
+    upsert('courses', { ...(course ?? {}), id: course?.id ?? newId(), name: n, color, term, termManual: course?.termManual || changed || !course });
     // Keep linked exams showing the new name.
     onClose();
   };
@@ -352,6 +353,77 @@ export function ImportSheet({ visible, onClose }: { visible: boolean; onClose: (
           <Button label="קובץ אחר" variant="ghost" onPress={() => setPreview(null)} />
         </>
       )}
+    </Sheet>
+  );
+}
+
+/* ---------- Assign many courses to one semester ---------- */
+
+export function AssignTermSheet({ visible, onClose, courses }: { visible: boolean; onClose: () => void; courses: Course[] }) {
+  const { data, theme: t, replaceAll } = useData();
+  const thisYear = academicYear(new Date());
+  const years = [thisYear, thisYear - 1, thisYear - 2, thisYear - 3, thisYear - 4];
+  const [term, setTerm] = useState<Term>(termOf(new Date()));
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!visible) return;
+    setTerm(termOf(new Date()));
+    setPicked(new Set());
+  }, [visible]);
+
+  const toggle = (id: string) => {
+    const next = new Set(picked);
+    next.has(id) ? next.delete(id) : next.add(id);
+    setPicked(next);
+  };
+
+  const save = () => {
+    replaceAll({ ...data, courses: data.courses.map((c) => (picked.has(c.id) ? { ...c, term, termManual: true } : c)) });
+    onClose();
+  };
+
+  return (
+    <Sheet visible={visible} onClose={onClose} title="שיוך לסמסטר">
+      <Txt muted size={14}>בוחרים שנה וסמסטר, מסמנים את הקורסים ששייכים אליו, ושומרים.</Txt>
+      <Txt weight="medium" size={14}>שנה</Txt>
+      <Row gap={8} style={{ flexWrap: 'wrap' }}>
+        {years.map((y) => (
+          <Chip key={y} label={hebrewYear(y)} selected={term.year === y} onPress={() => setTerm({ ...term, year: y })} />
+        ))}
+      </Row>
+      <Txt weight="medium" size={14}>סמסטר</Txt>
+      <Row gap={8} style={{ flexWrap: 'wrap' }}>
+        {TERM_PARTS.map((p) => (
+          <Chip key={p} label={partLabel(p)} selected={term.part === p} onPress={() => setTerm({ ...term, part: p })} />
+        ))}
+      </Row>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Txt weight="medium" size={14}>קורסים ({picked.size} נבחרו)</Txt>
+        <Button small variant="ghost" label={picked.size === courses.length ? 'ניקוי' : 'בחירת כולם'}
+          onPress={() => setPicked(picked.size === courses.length ? new Set() : new Set(courses.map((c) => c.id)))} />
+      </Row>
+      {courses.map((c) => {
+        const on = picked.has(c.id);
+        return (
+          <Pressable
+            key={c.id}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: on }}
+            onPress={() => toggle(c.id)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 }}
+          >
+            <View style={{
+              width: 24, height: 24, borderRadius: 6, borderWidth: 2, borderColor: on ? t.accent : t.muted,
+              backgroundColor: on ? t.accent : 'transparent', alignItems: 'center', justifyContent: 'center',
+            }}>
+              {on ? <Icon name="check" size={14} color="#FFFFFF" strokeWidth={3} /> : null}
+            </View>
+            <Txt style={{ flex: 1 }}>{c.name}</Txt>
+          </Pressable>
+        );
+      })}
+      <Button label={picked.size ? `שיוך ${picked.size} קורסים` : 'שיוך'} disabled={!picked.size} onPress={save} />
     </Sheet>
   );
 }

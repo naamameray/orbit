@@ -1,7 +1,7 @@
 import type { AppData, Course, Exam, LmsSection, MoodleCourse, PortalGrade, StudyItem } from '../state/types';
 import { toISODate } from './dates';
 import { cleanTitle } from './ics';
-import { termFromDates } from './semester';
+import { academicYear, courseCode, courseDisplayName, DigitMap, digitMapFrom, isCurrentTerm, termFromDates, termFromText, termOf, Term } from './semester';
 
 /**
  * Turns what the in-app login window read from Moodle and from the student
@@ -72,10 +72,16 @@ export function applyMoodle(
   const ensureCourse = (id: number | undefined, rawName: string | undefined): Course | undefined => {
     if (id == null && !rawName) return undefined;
     if (id != null && byMoodleId.has(id)) return byMoodleId.get(id);
-    const name = plainText(rawName) || 'קורס';
+    const raw = plainText(rawName);
+    const name = courseDisplayName(raw) || 'קורס';
     const key = id != null ? moodleCourseKey(id) : undefined;
     let course =
       (key && courses.find((c) => c.externalId === key)) || courses.find((c) => norm(c.name) === norm(name));
+    // Names saved before codes were trimmed: tidy them (a name the user typed stays).
+    if (course && raw && course.name === raw && name !== raw) {
+      course = { ...course, name };
+      courses[courses.findIndex((c) => c.id === course!.id)] = course;
+    }
     if (!course) {
       course = { id: newId(), name, color: colorFor(courses.length), externalId: key };
       courses.push(course);
@@ -88,11 +94,13 @@ export function applyMoodle(
     return course;
   };
 
+  const digits = learnDigits(snap, now);
   for (const c of snap.courses) {
     const course = ensureCourse(c.id, c.name);
-    // Fill in the semester from Moodle's course dates, unless the user already set one.
-    const term = termFromDates(c.start, c.end);
-    if (course && term && !course.term) {
+    // The semester: from what Moodle writes about the course (category, code,
+    // name), else from its dates when they look real. Never over one the user chose.
+    const term = moodleTerm(c, digits);
+    if (course && term && !course.termManual && !sameTermValue(course.term, term)) {
       const updated = { ...course, term };
       courses[courses.findIndex((x) => x.id === course.id)] = updated;
       byMoodleId.set(c.id, updated);
@@ -158,6 +166,37 @@ export function applyMoodle(
     },
     summary,
   };
+}
+
+function sameTermValue(a?: Term, b?: Term): boolean {
+  return !!a && !!b && a.year === b.year && a.part === b.part;
+}
+
+/**
+ * Courses with assignments due around now belong to the current semester.
+ * Their code digit (in this year's courses) tells what the digits mean here.
+ */
+export function learnDigits(snap: MoodleSnapshot, now: Date): DigitMap | undefined {
+  const year = academicYear(now);
+  const recent = now.getTime() / 1000 - 21 * 86400;
+  const active = new Set(snap.events.filter((e) => e.timesort >= recent).map((e) => e.courseId));
+  const counts: Record<string, number> = {};
+  for (const c of snap.courses) {
+    if (!active.has(c.id)) continue;
+    const code = [c.shortname, c.idnumber, c.name].map((x) => courseCode(plainText(x))).find(Boolean);
+    if (code && code.year === year) counts[code.digit] = (counts[code.digit] ?? 0) + 1;
+  }
+  const best = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+  return best ? digitMapFrom(best[0], termOf(now).part) : undefined;
+}
+
+export function moodleTerm(c: MoodleCourse, digits?: DigitMap): Term | undefined {
+  const texts = [c.category, c.shortname, c.idnumber, c.name].map((x) => plainText(x));
+  const fallbackYear = c.start ? academicYear(new Date((c.start + 14 * 86400) * 1000)) : undefined;
+  const fromText = termFromText(texts, fallbackYear, digits);
+  if (fromText) return fromText;
+  // Dates alone are trusted only when the course has a real end date.
+  return c.end && c.start && c.end > c.start ? termFromDates(c.start, c.end) : undefined;
 }
 
 function cleanCourse(c: MoodleCourse): MoodleCourse {
@@ -233,6 +272,25 @@ function termLabel(raw: string | undefined): string | undefined {
   return raw;
 }
 
+function readGrades(raw: unknown): PortalGrade[] {
+  return findRows(raw)
+    .map((row) => ({
+      course: pick(row, 'courseName', 'CourseName', 'name') ?? '',
+      grade: pick(row, 'finalGrade', 'grade', 'Grade', 'gradeValue', 'FinalGrade', 'score'),
+      year: pick(row, 'academicYearName', 'academicYear', 'year'),
+      semester: pick(row, 'semesterName', 'semester'),
+    }))
+    .filter((g) => g.course);
+}
+
+/** A passing final grade: 60 and up, or a pass/exemption word. */
+export function isPassing(grade: string | undefined): boolean {
+  if (!grade) return false;
+  const n = Number(grade.replace(',', '.'));
+  if (Number.isFinite(n)) return n >= 60;
+  return /עבר|פטור|pass|exempt/i.test(grade);
+}
+
 /** Exams older than this are past semesters: not imported. */
 export const EXAM_LOOKBACK_DAYS = 45;
 
@@ -247,48 +305,60 @@ export function applyPortal(
   const cutoff = toISODate(new Date(now.getTime() - EXAM_LOOKBACK_DAYS * 86400000));
   const exams: Exam[] = data.exams.filter((e) => !(e.externalId?.startsWith('levnet:') && e.date < cutoff));
   const findCourse = (name: string) => {
-    const n = norm(name);
-    return data.courses.find((c) => norm(c.name) === n) ?? data.courses.find((c) => norm(c.name).includes(n) || n.includes(norm(c.name)));
+    const n = norm(courseDisplayName(name));
+    const matches = data.courses.filter((c) => norm(c.name) === n || norm(c.name).includes(n) || n.includes(norm(c.name)));
+    // Prefer this semester's course over an older one with the same name.
+    return matches.find((c) => !c.archived && isCurrentTerm(c.term, now)) ?? matches.find((c) => norm(c.name) === n) ?? matches[0];
   };
+
+  const grades = readGrades(snap.grades);
+  // Courses already passed: their exams (other students' make-up dates) are not yours.
+  const passed = grades.filter((g) => isPassing(g.grade)).map((g) => norm(courseDisplayName(g.course)));
+  const isPassed = (course: string) => {
+    const n = norm(courseDisplayName(course));
+    return passed.some((p) => p === n || (p.length > 3 && (p.includes(n) || n.includes(p))));
+  };
+  for (let i = exams.length - 1; i >= 0; i--) {
+    if (exams[i].externalId?.startsWith('levnet:') && isPassed(exams[i].course)) exams.splice(i, 1);
+  }
 
   for (const row of findRows(snap.tests)) {
     const course = pick(row, 'courseName', 'CourseName', 'name');
     const when = parseLooseDate(pick(row, 'startDate', 'testDate', 'date', 'StartDate', 'TestDate'));
-    if (!course || !when || when.date < cutoff) continue;
+    if (!course || !when || when.date < cutoff || isPassed(course)) continue;
     const term = termLabel(pick(row, 'testTimeTypeName', 'moedName', 'moed', 'testTimeType'));
     const key = `levnet:${norm(course)}:${term ?? ''}`;
     const linked = findCourse(course);
     const index = exams.findIndex((e) => e.externalId === key);
     if (index >= 0) {
       const old = exams[index];
-      if (old.date !== when.date || old.time !== when.time) {
-        exams[index] = { ...old, date: when.date, time: when.time };
-        summary.updated++;
-      }
+      if (old.date !== when.date || old.time !== when.time) summary.updated++;
+      exams[index] = { ...old, date: when.date, time: when.time, courseId: linked?.id ?? old.courseId, course: courseDisplayName(course) };
       continue;
     }
-    // An exam the user typed in herself for the same course and date: link it instead of duplicating.
+    // An exam the user typed in by hand for the same course and date: link it instead of duplicating.
     const manual = exams.findIndex((e) => !e.externalId && e.date === when.date && norm(e.course) === norm(course));
     if (manual >= 0) {
       exams[manual] = { ...exams[manual], externalId: key, time: exams[manual].time ?? when.time, term: exams[manual].term ?? term };
       continue;
     }
-    exams.push({ id: newId(), courseId: linked?.id, course, date: when.date, time: when.time, term, readiness: 0, externalId: key });
+    exams.push({ id: newId(), courseId: linked?.id, course: courseDisplayName(course), date: when.date, time: when.time, term, readiness: 0, externalId: key });
     summary.exams!++;
   }
 
-  const grades: PortalGrade[] = findRows(snap.grades)
-    .map((row) => ({
-      course: pick(row, 'courseName', 'CourseName', 'name') ?? '',
-      grade: pick(row, 'finalGrade', 'grade', 'Grade', 'gradeValue', 'FinalGrade', 'score'),
-      year: pick(row, 'academicYearName', 'academicYear', 'year'),
-      semester: pick(row, 'semesterName', 'semester'),
-    }))
-    .filter((g) => g.course);
   summary.grades = grades.length;
 
+  // A grade row names its year and semester: courses without one get it from there.
+  const courses = data.courses.map((c) => {
+    if (c.term || c.termManual) return c;
+    const g = grades.find((x) => norm(x.course) === norm(c.name) || norm(c.name).includes(norm(x.course)));
+    const sem = g?.semester && g.semester.replace(/['׳"\s]/g, '').length <= 2 ? `סמסטר ${g.semester}` : g?.semester;
+    const term = g ? termFromText([g.year, sem]) : undefined;
+    return term ? { ...c, term } : c;
+  });
+
   return {
-    data: { ...data, exams, lms: { ...data.lms, levnet: { syncedAt: now.toISOString(), grades } } },
+    data: { ...data, courses, exams, lms: { ...data.lms, levnet: { syncedAt: now.toISOString(), grades } } },
     summary,
   };
 }
