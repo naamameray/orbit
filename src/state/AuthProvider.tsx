@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase';
+import { appUrl, openedFromRecoveryLink, supabase } from '../lib/supabase';
+import { passwordProblem } from '../lib/validation';
 
 interface AuthState {
   /** 'cloud' when a Supabase project is configured, else 'local'. */
@@ -13,6 +14,12 @@ interface AuthState {
   signIn(email: string, password: string): Promise<string | null>;
   signUp(email: string, password: string): Promise<string | null>;
   signOut(): Promise<void>;
+  /** Sends a reset link. Returns an error message or null. */
+  sendReset(email: string): Promise<string | null>;
+  /** True after the user arrived from a reset link and must choose a new password. */
+  recovering: boolean;
+  setNewPassword(password: string): Promise<string | null>;
+  cancelRecovery(): void;
 }
 
 const Ctx = createContext<AuthState | null>(null);
@@ -26,12 +33,16 @@ function hebrewError(message: string): string {
   if (m.includes('email not confirmed')) return 'צריך לאשר את המייל – בדקי את תיבת הדואר';
   if (m.includes('valid email') || m.includes('invalid format')) return 'כתובת המייל לא תקינה';
   if (m.includes('network') || m.includes('fetch')) return 'אין חיבור לאינטרנט';
+  if (m.includes('rate limit') || m.includes('security purposes')) return 'יותר מדי ניסיונות – חכי דקה ונסי שוב';
+  if (m.includes('same as the old') || m.includes('different from the old')) return 'הסיסמה החדשה צריכה להיות שונה מהקודמת';
+  if (m.includes('weak') || m.includes('pwned') || m.includes('leaked')) return 'הסיסמה הזאת חלשה או דלפה בעבר – בחרי אחרת';
   return 'משהו השתבש: ' + message;
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(!!supabase);
+  const [recovering, setRecovering] = useState(openedFromRecoveryLink);
 
   useEffect(() => {
     if (!supabase) return;
@@ -39,7 +50,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setSession(data.session);
       setLoading(false);
     });
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
+    const { data } = supabase.auth.onAuthStateChange((event, s) => {
+      setSession(s);
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
@@ -56,13 +70,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     },
     async signUp(email, password) {
       if (!supabase) return null;
-      const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
+      const problem = passwordProblem(password);
+      if (problem) return problem;
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: { emailRedirectTo: appUrl() },
+      });
       if (error) return hebrewError(error.message);
       if (!data.session) return 'נרשמת! שלחנו לך מייל אישור – אשרי אותו ואז התחברי';
       return null;
     },
     async signOut() {
       await supabase?.auth.signOut();
+    },
+    async sendReset(email) {
+      if (!supabase) return null;
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: appUrl() });
+      return error ? hebrewError(error.message) : null;
+    },
+    recovering,
+    async setNewPassword(password) {
+      if (!supabase) return null;
+      const problem = passwordProblem(password);
+      if (problem) return problem;
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) return hebrewError(error.message);
+      setRecovering(false);
+      return null;
+    },
+    cancelRecovery() {
+      setRecovering(false);
     },
   };
 

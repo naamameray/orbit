@@ -6,7 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts, Rubik_400Regular, Rubik_500Medium, Rubik_700Bold, Rubik_800ExtraBold } from '@expo-google-fonts/rubik';
 import { AuthProvider, useAuth } from '../state/AuthProvider';
 import { DataProvider, useData } from '../state/DataProvider';
-import { LoginScreen } from '../screens/LoginScreen';
+import { LoginScreen, NewPasswordScreen } from '../screens/LoginScreen';
 import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { THEMES } from '../theme/themes';
 
@@ -40,6 +40,7 @@ function AppBody() {
 function Gate() {
   const auth = useAuth();
   if (auth.loading) return <Splash />;
+  if (auth.recovering) return <NewPasswordScreen />;
   if (!auth.userId) return <LoginScreen />;
   return (
     <DataProvider key={auth.userId} userId={auth.userId} cloud={auth.mode === 'cloud'}>
