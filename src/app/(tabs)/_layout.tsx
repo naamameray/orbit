@@ -1,5 +1,6 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useData } from '../../state/DataProvider';
 import { isOn } from '../../state/modules';
 import { Icon, IconName } from '../../components/Icon';
@@ -7,6 +8,8 @@ import { FONT } from '../../components/ui';
 
 export default function TabsLayout() {
   const { data, theme: t } = useData();
+  // Android draws under the system navigation bar: keep the tabs above it.
+  const { bottom } = useSafeAreaInsets();
   const m = data.settings.modules;
   const tab = (title: string, icon: IconName, visible = true) => ({
     title,
@@ -20,7 +23,7 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: t.accent,
         tabBarInactiveTintColor: t.muted,
-        tabBarStyle: { backgroundColor: t.surface, borderTopColor: t.border, height: 64, paddingTop: 6, paddingBottom: 8 },
+        tabBarStyle: { backgroundColor: t.surface, borderTopColor: t.border, height: 64 + bottom, paddingTop: 6, paddingBottom: 8 + bottom },
         tabBarLabelStyle: { fontFamily: FONT.medium, fontSize: 11 },
         sceneStyle: { backgroundColor: t.bg },
       }}

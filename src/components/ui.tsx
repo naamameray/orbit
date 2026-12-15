@@ -3,7 +3,7 @@ import {
   KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Text, TextInput,
   TextProps, TextStyle, View, ViewStyle,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../state/DataProvider';
 import type { Theme } from '../theme/themes';
 import { Icon, IconName } from './Icon';
@@ -29,9 +29,14 @@ export function Txt({
   );
 }
 
-export function Screen({ children, scroll = true, padded = true }: { children: React.ReactNode; scroll?: boolean; padded?: boolean }) {
+export function Screen({ children, scroll = true, padded = true, bottomInset }: {
+  children: React.ReactNode; scroll?: boolean; padded?: boolean;
+  /** For screens without the tab bar: keep clear of the system navigation bar. */
+  bottomInset?: boolean;
+}) {
   const t = useTheme();
-  const inner = padded ? { padding: 20, paddingBottom: 40, gap: 16 } : undefined;
+  const { bottom } = useSafeAreaInsets();
+  const inner = padded ? { padding: 20, paddingBottom: 40 + (bottomInset ? bottom : 0), gap: 16 } : undefined;
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.bg }}>
       {scroll ? (
@@ -226,12 +231,13 @@ export function Toggle({ value, onChange, label, description, disabled }: {
 /** Bottom sheet used for every "add / edit" form. */
 export function Sheet({ visible, onClose, title, children }: { visible: boolean; onClose: () => void; title: string; children: React.ReactNode }) {
   const t = useTheme();
+  const { bottom } = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <Pressable accessibilityLabel="סגירה" onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} />
         <View style={{ backgroundColor: t.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '88%' }}>
-          <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 36 }} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={{ padding: 20, gap: 14, paddingBottom: 36 + bottom }} keyboardShouldPersistTaps="handled">
             <View style={styles.maxWidth}>
               <Row style={{ justifyContent: 'space-between', marginBottom: 6 }}>
                 <Txt weight="bold" size={20}>{title}</Txt>

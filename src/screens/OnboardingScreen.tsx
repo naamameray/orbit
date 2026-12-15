@@ -22,7 +22,7 @@ export function OnboardingScreen() {
   const toggle = (id: ModuleId, v: boolean) => updateSettings({ modules: { ...s.modules, [id]: v } });
 
   return (
-    <Screen>
+    <Screen bottomInset>
       <Txt weight="bold" size={13} color={theme.accent}>שלב {step + 1} מתוך 3</Txt>
 
       {step === 0 && (
