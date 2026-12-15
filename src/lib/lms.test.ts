@@ -192,12 +192,14 @@ it('tidies coded names and old exams on load, without a sync', () => {
   const d = defaultData();
   d.courses = [
     { id: 'p', name: '120701.2.5786 - הסתברות', color: 'study' },
-    { id: 'r', name: '156336.2.5787 - רשתות מחשבים', color: 'study' },
+    // As the Moodle sync sets it: the code digit learned from the courses active now.
+    { id: 'r', name: '156336.2.5787 - רשתות מחשבים', color: 'study', term: { year: 5787, part: 'a' }, externalId: 'moodle:5' },
   ];
   d.exams = [
     { id: 'e1', courseId: 'p', course: '120701.2.5786 - הסתברות', date: '2026-12-18', readiness: 0, externalId: 'levnet:הסתברות:' },
     { id: 'e2', courseId: 'r', course: '156336.2.5787 - רשתות מחשבים', date: '2027-02-01', readiness: 0, externalId: 'levnet:רשתות:' },
     { id: 'e3', course: 'מבחן שלי', date: '2026-12-20', readiness: 0 },
+    { id: 'e4', course: 'סטטיסטיקה למהנדסים', date: '2027-01-08', readiness: 0, externalId: 'levnet:סטטיסטיקה למהנדסים:מועד מיוחד' },
   ];
   const r = tidyStudy(d, now);
   expect(r.courses.map((c) => c.name)).toEqual(['הסתברות', 'רשתות מחשבים']);

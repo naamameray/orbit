@@ -299,22 +299,33 @@ export function isPassing(grade: string | undefined): boolean {
   return /עבר|פטור|pass|exempt/i.test(grade);
 }
 
-/** A course from an earlier academic year that is not marked as taken now. */
-export function isOldCourse(c: Course, now: Date): boolean {
-  return !!c.term && c.term.year < academicYear(now) && !isCurrentTerm(c.term, now);
+/**
+ * Portal exams worth showing: those of this semester's courses. The portal
+ * also lists special and make-up dates of courses taken in earlier years.
+ * With no course marked as this semester's, nothing can be told apart, so all stay.
+ */
+export function examBelongsNow(courseName: string, courseId: string | undefined, courses: Course[], now: Date): boolean {
+  const current = courses.filter((c) => !c.archived && isCurrentTerm(c.term, now));
+  if (!current.length) return true;
+  if (courseId && current.some((c) => c.id === courseId)) return true;
+  const n = norm(courseDisplayName(courseName));
+  return current.some((c) => {
+    const m = norm(c.name);
+    return m === n || (m.length > 3 && n.length > 3 && (m.includes(n) || n.includes(m)));
+  });
 }
 
 /**
  * Tidies study data on every load, without waiting for a sync: trims course
- * codes from names, takes the semester from the code, and drops portal exams
- * of courses already passed or from earlier years.
+ * codes from names, and drops portal exams of courses already passed or not
+ * taken this semester. The semester itself comes from the Moodle sync, which
+ * knows what the code digits mean at the institution.
  */
 export function tidyStudy(data: AppData, now: Date): AppData {
   const courses = data.courses.map((c) => {
-    const name = courseDisplayName(c.name);
-    const coded = termFromText([c.name]);
-    const term = !c.termManual && coded && courseCode(c.name) ? coded : c.term;
-    return name === c.name && term === c.term ? c : { ...c, name: name || c.name, term };
+    const name = courseDisplayName(c.name) || c.name;
+    const term = c.term ?? (courseCode(c.name) ? termFromText([c.name]) : undefined);
+    return name === c.name && term === c.term ? c : { ...c, name, term };
   });
   const passed = (data.lms?.levnet?.grades ?? []).filter((g) => isPassing(g.grade)).map((g) => norm(courseDisplayName(g.course)));
   const isPassed = (course: string) => {
@@ -322,11 +333,7 @@ export function tidyStudy(data: AppData, now: Date): AppData {
     return passed.some((p) => p === n || (p.length > 3 && (p.includes(n) || n.includes(p))));
   };
   const exams = data.exams
-    .filter((e) => {
-      if (!e.externalId?.startsWith('levnet:')) return true;
-      const linked = courses.find((c) => c.id === e.courseId);
-      return !isPassed(e.course) && !(linked && isOldCourse(linked, now));
-    })
+    .filter((e) => !e.externalId?.startsWith('levnet:') || (!isPassed(e.course) && examBelongsNow(e.course, e.courseId, courses, now)))
     .map((e) => {
       const course = courseDisplayName(e.course);
       return course === e.course ? e : { ...e, course };
@@ -362,7 +369,8 @@ export function applyPortal(
     return passed.some((p) => p === n || (p.length > 3 && (p.includes(n) || n.includes(p))));
   };
   for (let i = exams.length - 1; i >= 0; i--) {
-    if (exams[i].externalId?.startsWith('levnet:') && isPassed(exams[i].course)) exams.splice(i, 1);
+    const e = exams[i];
+    if (e.externalId?.startsWith('levnet:') && (isPassed(e.course) || !examBelongsNow(e.course, e.courseId, data.courses, now))) exams.splice(i, 1);
   }
 
   for (const row of findRows(snap.tests)) {
@@ -372,8 +380,8 @@ export function applyPortal(
     const term = termLabel(pick(row, 'testTimeTypeName', 'moedName', 'moed', 'testTimeType'));
     const key = `levnet:${norm(course)}:${term ?? ''}`;
     const linked = findCourse(course);
-    // Linked only to a course from an earlier year: an exam of a course already done.
-    if (linked && isOldCourse(linked, now)) continue;
+    // Special and make-up dates of courses not taken this semester.
+    if (!examBelongsNow(course, linked?.id, data.courses, now)) continue;
     const index = exams.findIndex((e) => e.externalId === key);
     if (index >= 0) {
       const old = exams[index];
