@@ -1,5 +1,6 @@
 /// <reference types="jest" />
 import { applyMoodle, applyPortal, findRows, parseLooseDate, plainText, MoodleSnapshot } from './lms';
+import { tidyStudy } from './lms';
 import type { AppData } from '../state/types';
 
 const defaultData = (): AppData => ({
@@ -185,4 +186,22 @@ it('learns what the code digits mean from the courses active now', () => {
   expect(term('רשתות')).toEqual({ year: 5787, part: 'a' });
   expect(term('הסתברות')).toEqual({ year: 5786, part: 'a' });
   expect(term('קומפילציה')).toEqual({ year: 5787, part: 'b' });
+});
+
+it('tidies coded names and old exams on load, without a sync', () => {
+  const d = defaultData();
+  d.courses = [
+    { id: 'p', name: '120701.2.5786 - הסתברות', color: 'study' },
+    { id: 'r', name: '156336.2.5787 - רשתות מחשבים', color: 'study' },
+  ];
+  d.exams = [
+    { id: 'e1', courseId: 'p', course: '120701.2.5786 - הסתברות', date: '2026-12-18', readiness: 0, externalId: 'levnet:הסתברות:' },
+    { id: 'e2', courseId: 'r', course: '156336.2.5787 - רשתות מחשבים', date: '2027-02-01', readiness: 0, externalId: 'levnet:רשתות:' },
+    { id: 'e3', course: 'מבחן שלי', date: '2026-12-20', readiness: 0 },
+  ];
+  const r = tidyStudy(d, now);
+  expect(r.courses.map((c) => c.name)).toEqual(['הסתברות', 'רשתות מחשבים']);
+  expect(r.courses[1].term?.year).toBe(5787);
+  expect(r.exams.map((e) => e.id)).toEqual(['e2', 'e3']);
+  expect(r.exams[0].course).toBe('רשתות מחשבים');
 });

@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../lib/supabase';
 import { PERSONAS } from './modules';
 import type { AppData } from './types';
+import { tidyStudy } from '../lib/lms';
 import { DEFAULT_THEME } from '../theme/themes';
 
 export function defaultData(): AppData {
@@ -36,7 +37,7 @@ export function migrate(raw: unknown): AppData {
   const base = defaultData();
   if (!raw || typeof raw !== 'object') return base;
   const r = raw as Partial<AppData>;
-  return {
+  return tidyStudy({
     version: 1,
     settings: {
       ...base.settings,
@@ -50,7 +51,7 @@ export function migrate(raw: unknown): AppData {
     courses: Array.isArray(r.courses) ? r.courses : [],
     studyItems: Array.isArray(r.studyItems) ? r.studyItems : [],
     lms: r.lms && typeof r.lms === 'object' ? r.lms : undefined,
-  };
+  }, new Date());
 }
 
 const localKey = (userId: string) => `orbit:data:${userId}`;

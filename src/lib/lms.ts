@@ -291,6 +291,41 @@ export function isPassing(grade: string | undefined): boolean {
   return /עבר|פטור|pass|exempt/i.test(grade);
 }
 
+/** A course from an earlier academic year that is not marked as taken now. */
+export function isOldCourse(c: Course, now: Date): boolean {
+  return !!c.term && c.term.year < academicYear(now) && !isCurrentTerm(c.term, now);
+}
+
+/**
+ * Tidies study data on every load, without waiting for a sync: trims course
+ * codes from names, takes the semester from the code, and drops portal exams
+ * of courses already passed or from earlier years.
+ */
+export function tidyStudy(data: AppData, now: Date): AppData {
+  const courses = data.courses.map((c) => {
+    const name = courseDisplayName(c.name);
+    const coded = termFromText([c.name]);
+    const term = !c.termManual && coded && courseCode(c.name) ? coded : c.term;
+    return name === c.name && term === c.term ? c : { ...c, name: name || c.name, term };
+  });
+  const passed = (data.lms?.levnet?.grades ?? []).filter((g) => isPassing(g.grade)).map((g) => norm(courseDisplayName(g.course)));
+  const isPassed = (course: string) => {
+    const n = norm(courseDisplayName(course));
+    return passed.some((p) => p === n || (p.length > 3 && (p.includes(n) || n.includes(p))));
+  };
+  const exams = data.exams
+    .filter((e) => {
+      if (!e.externalId?.startsWith('levnet:')) return true;
+      const linked = courses.find((c) => c.id === e.courseId);
+      return !isPassed(e.course) && !(linked && isOldCourse(linked, now));
+    })
+    .map((e) => {
+      const course = courseDisplayName(e.course);
+      return course === e.course ? e : { ...e, course };
+    });
+  return { ...data, courses, exams };
+}
+
 /** Exams older than this are past semesters: not imported. */
 export const EXAM_LOOKBACK_DAYS = 45;
 
@@ -329,6 +364,8 @@ export function applyPortal(
     const term = termLabel(pick(row, 'testTimeTypeName', 'moedName', 'moed', 'testTimeType'));
     const key = `levnet:${norm(course)}:${term ?? ''}`;
     const linked = findCourse(course);
+    // Linked only to a course from an earlier year: an exam of a course already done.
+    if (linked && isOldCourse(linked, now)) continue;
     const index = exams.findIndex((e) => e.externalId === key);
     if (index >= 0) {
       const old = exams[index];
