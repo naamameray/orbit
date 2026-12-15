@@ -41,7 +41,7 @@ jobs:
           EXPO_PUBLIC_BUILD_ID: ${{ github.sha }}
       # Single-page app: unknown paths (a refreshed tab) fall back to the app.
       - run: cp dist/index.html dist/404.html && touch dist/.nojekyll
-      - run: echo '{"build":"${{ github.sha }}"}' > dist/version.json
+      - run: echo '{"build":"${{ github.sha }}"}' > dist/app-version.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

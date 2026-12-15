@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { AppState, Linking, Platform, Pressable } from 'react-native';
+import { AppState, Linking, Platform, Pressable, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Txt } from './ui';
 import { appUrl } from '../lib/supabase';
 import { THEMES } from '../theme/themes';
 
@@ -16,18 +15,22 @@ const APK_URL = 'https://github.com/naamameray/orbit/releases/latest/download/or
 async function webIsStale(): Promise<boolean> {
   const base = appUrl();
   if (!base) return false;
-  const res = await fetch(`${base}version.json?t=${Date.now()}`, { cache: 'no-store' });
+  const res = await fetch(`${base}app-version.json?t=${Date.now()}`, { cache: 'no-store' });
   if (!res.ok) return false;
   const { build } = (await res.json()) as { build?: string };
   return !!build && build !== BUILD;
 }
 
-/** The release notes end with "build N"; newer N means a newer APK. */
+/**
+ * The release notes carry "orbit-build: N"; newer N means a newer APK.
+ * (Earlier builds looked for another marker and crashed when showing the
+ * banner, so the marker changed: they simply never see one.)
+ */
 async function apkIsStale(): Promise<boolean> {
   const res = await fetch(RELEASE_API, { headers: { Accept: 'application/vnd.github+json' } });
   if (!res.ok) return false;
   const { body } = (await res.json()) as { body?: string };
-  const latest = Number(/build (\d+)/.exec(body ?? '')?.[1] ?? 0);
+  const latest = Number(/orbit-build: (\d+)/.exec(body ?? '')?.[1] ?? 0);
   return latest > ANDROID_BUILD;
 }
 
@@ -71,9 +74,10 @@ export function UpdateBanner() {
         onPress={() => (web ? window.location.reload() : Linking.openURL(APK_URL))}
         style={{ paddingVertical: 10, paddingHorizontal: 16, alignItems: 'center' }}
       >
-        <Txt weight="bold" size={14} color="#FFFFFF">
+        {/* Plain Text on purpose: this banner sits outside the data provider, so the themed Txt cannot be used here. */}
+        <Text style={{ fontFamily: 'Rubik_700Bold', fontSize: 14, color: '#FFFFFF', writingDirection: 'rtl' }}>
           {web ? 'יש גרסה חדשה ✦ לעדכון – לוחצים כאן' : 'יש עדכון לאפליקציה ✦ לוחצים כאן, ואז "התקנה"'}
-        </Txt>
+        </Text>
       </Pressable>
     </SafeAreaView>
   );

@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { ActivityIndicator, I18nManager, Platform, View } from 'react-native';
+import { ActivityIndicator, I18nManager, Platform, Pressable, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -14,6 +14,28 @@ import { UpdateBanner } from '../components/UpdateBanner';
 // The whole app is Hebrew, right to left.
 I18nManager.allowRTL(true);
 if (!I18nManager.isRTL && Platform.OS !== 'web') I18nManager.forceRTL(true);
+
+/**
+ * Shown instead of closing the app if a screen throws. Plain components only:
+ * the error may have come from the data or theme providers themselves.
+ */
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  const t = THEMES.light;
+  return (
+    <View style={{ flex: 1, backgroundColor: t.bg, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 14 }}>
+      <Text style={{ fontSize: 20, fontWeight: '700', color: t.text, textAlign: 'center' }}>משהו השתבש</Text>
+      <Text style={{ fontSize: 15, color: t.muted, textAlign: 'center' }}>המידע שלך שמור. אפשר לנסות שוב.</Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={retry}
+        style={{ backgroundColor: t.accent, borderRadius: 999, paddingHorizontal: 24, minHeight: 48, justifyContent: 'center' }}
+      >
+        <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 16 }}>לנסות שוב</Text>
+      </Pressable>
+      <Text style={{ fontSize: 11, color: t.muted, textAlign: 'center', writingDirection: 'ltr' }}>{String(error?.message ?? error)}</Text>
+    </View>
+  );
+}
 
 function Splash() {
   return (

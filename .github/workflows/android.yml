@@ -70,5 +70,5 @@ jobs:
           gh release delete android-latest -y --cleanup-tag || true
           gh release create android-latest orbit.apk \
             --title "Orbit לאנדרואיד" \
-            --notes "גרסה אוטומטית מהקוד האחרון (${GITHUB_SHA::7}). מורידים את orbit.apk בטלפון ומתקינים מעל הקודמת. build ${{ github.run_number }}" \
+            --notes "גרסה אוטומטית מהקוד האחרון (${GITHUB_SHA::7}). מורידים את orbit.apk בטלפון ומתקינים מעל הקודמת. orbit-build: ${{ github.run_number }}" \
             --latest
