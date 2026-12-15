@@ -7,6 +7,7 @@ import type { Course, StudyItem } from '../../state/types';
 import { buildPlan, KIND_LABELS, KIND_PLURALS } from '../../lib/planner';
 import { dayLetter, daysBetween, shortDate, today } from '../../lib/dates';
 import { courseColor, minutesLabel, StudyRow } from '../../components/study/common';
+import { isCurrentTerm, termLabel, termRank } from '../../lib/semester';
 import { CourseSheet, ImportSheet, StudyItemSheet, StudySettingsSheet } from '../../components/study/sheets';
 import { ExamsView } from '../../components/study/ExamsView';
 import { Connections } from '../../components/study/Connections';
@@ -192,7 +193,9 @@ function PlanView({ onGoCourses }: { onGoCourses: () => void }) {
 }
 
 function CoursesView() {
-  const { data, theme: t } = useData();
+  const { data, theme: t, replaceAll } = useData();
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [showHidden, setShowHidden] = useState(false);
   const [editingCourse, setEditingCourse] = useState<Course | null>(null);
   const [addingCourse, setAddingCourse] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -200,6 +203,25 @@ function CoursesView() {
   const [editing, setEditing] = useState<StudyItem | null>(null);
   const [importing, setImporting] = useState(false);
   const day = today();
+  const now = new Date();
+  const visible = data.courses.filter((c) => !c.archived);
+  const hidden = data.courses.filter((c) => c.archived);
+  const groups = Object.values(
+    visible.reduce<Record<string, { key: string; label: string; rank: number; current: boolean; courses: Course[] }>>((acc, c) => {
+      const key = c.term ? `${c.term.year}-${c.term.part}` : 'none';
+      acc[key] ??= { key, label: termLabel(c.term), rank: termRank(c.term), current: isCurrentTerm(c.term, now), courses: [] };
+      acc[key].courses.push(c);
+      return acc;
+    }, {}),
+  ).sort((a, b) => Number(b.current) - Number(a.current) || b.rank - a.rank);
+  // With a single group there is nothing to fold away.
+  if (groups.length === 1) groups[0].current = groups[0].current || !groups[0].courses[0]?.term;
+
+  const upsertCourse = (c: Course) => replaceAll({ ...data, courses: data.courses.map((x) => (x.id === c.id ? c : x)) });
+  const hideAll = (list: Course[]) => {
+    const ids = new Set(list.map((c) => c.id));
+    replaceAll({ ...data, courses: data.courses.map((c) => (ids.has(c.id) ? { ...c, archived: true } : c)) });
+  };
 
   return (
     <>
@@ -212,7 +234,55 @@ function CoursesView() {
       </Row>
       {data.courses.length === 0 ? <Empty text="עוד אין קורסים. מוסיפים עם +, או מתחברים למודל." /> : null}
 
-      {data.courses.map((c) => {
+      {groups.map((g) => {
+        const isOpen = openGroups[g.key] ?? g.current;
+        return (
+          <View key={g.key} style={{ gap: 10 }}>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: isOpen }}
+                onPress={() => setOpenGroups({ ...openGroups, [g.key]: !isOpen })}
+                style={{ flex: 1, minHeight: 40, justifyContent: 'center' }}
+              >
+                <Txt weight="bold" size={15} color={g.current ? t.accent : t.muted}>
+                  {isOpen ? '▾' : '◂'} {g.label}{g.current ? ' · עכשיו' : ''} ({g.courses.length})
+                </Txt>
+              </Pressable>
+              {!g.current ? <Button small variant="ghost" label="הסתרת כולם" onPress={() => hideAll(g.courses)} /> : null}
+            </Row>
+            {isOpen ? g.courses.map(renderCourse) : null}
+          </View>
+        );
+      })}
+
+      {hidden.length ? (
+        <View style={{ gap: 8 }}>
+          <Pressable accessibilityRole="button" onPress={() => setShowHidden(!showHidden)} style={{ minHeight: 40, justifyContent: 'center' }}>
+            <Txt weight="bold" size={14} muted>{showHidden ? '▾' : '◂'} קורסים מוסתרים ({hidden.length})</Txt>
+          </Pressable>
+          {showHidden
+            ? hidden.map((c) => (
+                <Row key={c.id} style={{ justifyContent: 'space-between' }}>
+                  <Txt style={{ flex: 1 }} muted>{c.name} · {termLabel(c.term)}</Txt>
+                  <Button small variant="soft" label="החזרה" onPress={() => upsertCourse({ ...c, archived: false })} />
+                </Row>
+              ))
+            : null}
+        </View>
+      ) : null}
+
+      <Connections />
+
+      <CourseSheet visible={addingCourse} onClose={() => setAddingCourse(false)} />
+      <CourseSheet visible={!!editingCourse} onClose={() => setEditingCourse(null)} course={editingCourse} />
+      <StudyItemSheet visible={!!addTo} onClose={() => setAddTo(null)} courseId={addTo ?? undefined} />
+      <StudyItemSheet visible={!!editing} onClose={() => setEditing(null)} item={editing} />
+      <ImportSheet visible={importing} onClose={() => setImporting(false)} />
+    </>
+  );
+
+  function renderCourse(c: Course) {
         const items = data.studyItems.filter((i) => i.courseId === c.id);
         const done = items.filter((i) => i.done).length;
         const exam = data.exams
@@ -261,15 +331,5 @@ function CoursesView() {
             ) : null}
           </Card>
         );
-      })}
-
-      <Connections />
-
-      <CourseSheet visible={addingCourse} onClose={() => setAddingCourse(false)} />
-      <CourseSheet visible={!!editingCourse} onClose={() => setEditingCourse(null)} course={editingCourse} />
-      <StudyItemSheet visible={!!addTo} onClose={() => setAddTo(null)} courseId={addTo ?? undefined} />
-      <StudyItemSheet visible={!!editing} onClose={() => setEditing(null)} item={editing} />
-      <ImportSheet visible={importing} onClose={() => setImporting(false)} />
-    </>
-  );
+  }
 }

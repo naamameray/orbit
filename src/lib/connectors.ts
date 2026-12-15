@@ -125,7 +125,7 @@ export const MOODLE_SCRIPT = `
       for (var i = 0; i < courses.length; i++) {
         var c = courses[i];
         post({ type: 'progress', text: 'קורס ' + (i + 1) + ' מתוך ' + courses.length });
-        out.push({ id: c.id, name: c.fullname || c.shortname || '', url: c.viewurl || (base + '/course/view.php?id=' + c.id), sections: await contents(c) });
+        out.push({ id: c.id, name: c.fullname || c.shortname || '', start: c.startdate, end: c.enddate, url: c.viewurl || (base + '/course/view.php?id=' + c.id), sections: await contents(c) });
       }
 
       post({ type: 'moodle', snapshot: {

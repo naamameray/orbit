@@ -1,5 +1,6 @@
 import type { Job, Shift } from '../lib/salary';
 import type { ThemeId } from '../theme/themes';
+import type { Term } from '../lib/semester';
 
 export type { Job, Shift };
 
@@ -31,6 +32,10 @@ export interface Course {
   color: string;
   /** "moodle:<id>" when it came from Moodle. */
   externalId?: string;
+  /** Year and semester, e.g. תשפ"ז semester A. */
+  term?: Term;
+  /** Hidden from lists, the plan and the home screen (kept so Moodle sync does not bring it back). */
+  archived?: boolean;
 }
 
 export interface StudyItem {
@@ -113,6 +118,9 @@ export interface MoodleCourse {
   name: string;
   url: string;
   sections: LmsSection[];
+  /** Course dates from Moodle, unix seconds. */
+  start?: number;
+  end?: number;
 }
 
 export interface PortalGrade {

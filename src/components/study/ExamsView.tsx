@@ -5,7 +5,7 @@ import { useData, useWords } from '../../state/DataProvider';
 import type { Words } from '../../lib/words';
 import { newId } from '../../state/storage';
 import type { Exam } from '../../state/types';
-import { daysBetween, parseUserDate, parseUserTime, shortDate, today } from '../../lib/dates';
+import { addDays, daysBetween, parseUserDate, parseUserTime, shortDate, today } from '../../lib/dates';
 import { courseColor } from './common';
 
 const LEVELS = [0, 25, 50, 75, 100];
@@ -26,7 +26,12 @@ export function ExamsView({ embedded }: { embedded?: boolean }) {
   const [adding, setAdding] = useState(false);
   const day = today();
   const upcoming = [...data.exams].filter((e) => e.date >= day).sort((a, b) => a.date.localeCompare(b.date));
-  const past = [...data.exams].filter((e) => e.date < day).sort((a, b) => b.date.localeCompare(a.date));
+  const recentFrom = addDays(day, -45);
+  const allPast = [...data.exams].filter((e) => e.date < day).sort((a, b) => b.date.localeCompare(a.date));
+  const [showOld, setShowOld] = useState(false);
+  // Only this semester's past exams by default; older ones stay folded away.
+  const past = showOld ? allPast : allPast.filter((e) => e.date >= recentFrom);
+  const olderCount = allPast.length - allPast.filter((e) => e.date >= recentFrom).length;
   const nameOf = (e: Exam) => data.courses.find((c) => c.id === e.courseId)?.name ?? e.course;
 
   const body = (
@@ -78,6 +83,9 @@ export function ExamsView({ embedded }: { embedded?: boolean }) {
           ))}
         </>
       ) : null}
+      {olderCount > 0 ? (
+        <Button small variant="ghost" label={showOld ? 'הסתרת מבחנים ישנים' : `מבחנים מסמסטרים קודמים (${olderCount})`} onPress={() => setShowOld(!showOld)} />
+      ) : null}
 
       <ExamSheet visible={adding} onClose={() => setAdding(false)} />
       <ExamSheet visible={!!editing} onClose={() => setEditing(null)} exam={editing} />
@@ -122,7 +130,7 @@ function ExamSheet({ visible, onClose, exam }: { visible: boolean; onClose: () =
     <Sheet visible={visible} onClose={onClose} title={exam ? 'עריכת מבחן' : 'מבחן חדש'}>
       {data.courses.length ? (
         <Row gap={8} style={{ flexWrap: 'wrap' }}>
-          {data.courses.map((c) => (
+          {data.courses.filter((c) => !c.archived || c.id === courseId).map((c) => (
             <Chip key={c.id} label={c.name} color={courseColor(t, c)} selected={courseId === c.id} onPress={() => { setCourseId(c.id); setCourse(c.name); }} />
           ))}
         </Row>

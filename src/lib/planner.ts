@@ -83,7 +83,7 @@ export function buildPlan(o: PlanOptions): Plan {
   }
 
   const open = o.items
-    .filter((i) => !i.done)
+    .filter((i) => !i.done && !courseById.get(i.courseId)?.archived)
     .map((item) => ({ item, course: courseById.get(item.courseId), deadline: deadlineFor(item, o.exams, o.from), tight: false }));
 
   const overdue = open.filter((e) => e.item.dueDate && e.item.dueDate < o.from);

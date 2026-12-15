@@ -104,3 +104,35 @@ describe('portal', () => {
 it('plainText strips tags and entities', () => {
   expect(plainText('<b>א&amp;ב</b>&nbsp; ג')).toBe('א&ב ג');
 });
+
+describe('semesters and old exams', () => {
+  it('fills the semester from Moodle course dates, without overriding one set by hand', () => {
+    const s: MoodleSnapshot = {
+      site: 'x', events: [], from: 0, to: 1,
+      courses: [
+        { id: 1, name: 'א', url: '', sections: [], start: ts(2026, 10, 18, 0, 0), end: ts(2027, 2, 1, 0, 0) },
+        { id: 2, name: 'ב', url: '', sections: [], start: ts(2026, 10, 18, 0, 0), end: ts(2027, 2, 1, 0, 0) },
+      ],
+    };
+    const base: AppData = { ...defaultData(), courses: [{ id: 'b', name: 'ב', color: 'study', term: { year: 5786, part: 'b' } }] };
+    const r = applyMoodle(base, s, now, id, color);
+    expect(r.data.courses.find((c) => c.name === 'א')!.term).toEqual({ year: 5787, part: 'a' });
+    expect(r.data.courses.find((c) => c.id === 'b')!.term).toEqual({ year: 5786, part: 'b' });
+  });
+
+  it('skips exams from past years and clears old imported ones', () => {
+    const data: AppData = {
+      ...defaultData(),
+      exams: [
+        { id: 'old', course: 'ישן', date: '2025-07-01', readiness: 0, externalId: 'levnet:ישן:' },
+        { id: 'mine', course: 'ידני', date: '2025-07-01', readiness: 0 },
+      ],
+    };
+    const tests = { tests: [
+      { courseName: 'קורס מלפני שנה', testTimeTypeName: "מועד א'", startDate: '2025-07-10T09:00:00' },
+      { courseName: 'קורס עכשווי', testTimeTypeName: "מועד א'", startDate: '2027-01-25T09:00:00' },
+    ] };
+    const r = applyPortal(data, { tests, grades: null }, now, id);
+    expect(r.data.exams.map((e) => e.course).sort()).toEqual(['ידני', 'קורס עכשווי']);
+  });
+});

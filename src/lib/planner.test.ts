@@ -97,3 +97,15 @@ describe('deadlineFor', () => {
     expect(deadlineFor(item({ courseId: 'st' }), exams, FROM)).toBeUndefined();
   });
 });
+
+describe('hidden courses', () => {
+  it('leaves items of a hidden course out of the plan', () => {
+    const plan = buildPlan({
+      items: [{ id: 'x', courseId: 'gone', title: 'הרצאה 1', kind: 'lecture', minutes: 60, done: false }],
+      courses: [{ id: 'gone', name: 'ישן', color: 'study', archived: true }],
+      exams: [], from: '2026-12-15', minutesPerDay: 120, daysOff: [6],
+    });
+    expect(plan.days.flatMap((d) => d.entries)).toHaveLength(0);
+    expect(plan.later).toHaveLength(0);
+  });
+});

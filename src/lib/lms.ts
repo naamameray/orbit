@@ -1,6 +1,7 @@
 import type { AppData, Course, Exam, LmsSection, MoodleCourse, PortalGrade, StudyItem } from '../state/types';
 import { toISODate } from './dates';
 import { cleanTitle } from './ics';
+import { termFromDates } from './semester';
 
 /**
  * Turns what the in-app login window read from Moodle and from the student
@@ -87,7 +88,16 @@ export function applyMoodle(
     return course;
   };
 
-  for (const c of snap.courses) ensureCourse(c.id, c.name);
+  for (const c of snap.courses) {
+    const course = ensureCourse(c.id, c.name);
+    // Fill in the semester from Moodle's course dates, unless the user already set one.
+    const term = termFromDates(c.start, c.end);
+    if (course && term && !course.term) {
+      const updated = { ...course, term };
+      courses[courses.findIndex((x) => x.id === course.id)] = updated;
+      byMoodleId.set(c.id, updated);
+    }
+  }
 
   const items = [...data.studyItems];
   const seen = new Set<string>();
@@ -223,6 +233,9 @@ function termLabel(raw: string | undefined): string | undefined {
   return raw;
 }
 
+/** Exams older than this are past semesters: not imported. */
+export const EXAM_LOOKBACK_DAYS = 45;
+
 export function applyPortal(
   data: AppData,
   snap: PortalSnapshot,
@@ -230,7 +243,9 @@ export function applyPortal(
   newId: () => string,
 ): { data: AppData; summary: SyncSummary } {
   const summary: SyncSummary = { newCourses: 0, added: 0, updated: 0, completed: 0, exams: 0, grades: 0 };
-  const exams: Exam[] = [...data.exams];
+  // The portal lists exams from every year; keep the current semester's (and its make-up dates).
+  const cutoff = toISODate(new Date(now.getTime() - EXAM_LOOKBACK_DAYS * 86400000));
+  const exams: Exam[] = data.exams.filter((e) => !(e.externalId?.startsWith('levnet:') && e.date < cutoff));
   const findCourse = (name: string) => {
     const n = norm(name);
     return data.courses.find((c) => norm(c.name) === n) ?? data.courses.find((c) => norm(c.name).includes(n) || n.includes(norm(c.name)));
@@ -239,7 +254,7 @@ export function applyPortal(
   for (const row of findRows(snap.tests)) {
     const course = pick(row, 'courseName', 'CourseName', 'name');
     const when = parseLooseDate(pick(row, 'startDate', 'testDate', 'date', 'StartDate', 'TestDate'));
-    if (!course || !when) continue;
+    if (!course || !when || when.date < cutoff) continue;
     const term = termLabel(pick(row, 'testTimeTypeName', 'moedName', 'moed', 'testTimeType'));
     const key = `levnet:${norm(course)}:${term ?? ''}`;
     const linked = findCourse(course);

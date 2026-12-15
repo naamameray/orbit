@@ -37,6 +37,7 @@ export function MaterialsView() {
           {moodle.courses.length === 0 ? <Empty text="לא נמצאו קורסים פעילים במודל." /> : null}
           {moodle.courses.map((c) => {
             const mine = data.courses.find((x) => x.externalId === moodleCourseKey(c.id));
+            if (mine?.archived) return null;
             const expanded = openCourse === c.id;
             const count = c.sections.reduce((a, s) => a + s.items.length, 0);
             return (

@@ -9,6 +9,7 @@ import type { Course, StudyItem, StudyKind } from '../../state/types';
 import { DEFAULT_MINUTES, KIND_LABELS, seriesTitles } from '../../lib/planner';
 import { parseIcs, previewImport, ImportPreview } from '../../lib/ics';
 import { parseUserDate, shortDate, today } from '../../lib/dates';
+import { academicYear, hebrewYear, partLabel, Term, TERM_PARTS, termOf } from '../../lib/semester';
 import { COURSE_COLORS, courseColor } from './common';
 
 const KINDS: StudyKind[] = ['lecture', 'practice', 'reading', 'assignment', 'review'];
@@ -19,12 +20,16 @@ export function CourseSheet({ visible, onClose, course }: { visible: boolean; on
   const { data, theme: t, upsert, replaceAll } = useData();
   const [name, setName] = useState('');
   const [color, setColor] = useState<string>('study');
+  const [term, setTerm] = useState<Term | undefined>();
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const thisYear = academicYear(new Date());
+  const years = [thisYear + 1, thisYear, thisYear - 1, thisYear - 2, thisYear - 3];
 
   useEffect(() => {
     if (!visible) return;
     setName(course?.name ?? '');
+    setTerm(course ? course.term : termOf(new Date()));
     setColor(course?.color ?? COURSE_COLORS[data.courses.length % COURSE_COLORS.length]);
     setError(null);
     setConfirm(false);
@@ -34,7 +39,7 @@ export function CourseSheet({ visible, onClose, course }: { visible: boolean; on
     const n = name.trim();
     if (!n) return setError('איך קוראים לקורס?');
     if (data.courses.some((c) => c.id !== course?.id && c.name.trim() === n)) return setError('כבר יש קורס בשם הזה');
-    upsert('courses', { id: course?.id ?? newId(), name: n, color });
+    upsert('courses', { ...(course ?? {}), id: course?.id ?? newId(), name: n, color, term });
     // Keep linked exams showing the new name.
     onClose();
   };
@@ -77,8 +82,28 @@ export function CourseSheet({ visible, onClose, course }: { visible: boolean; on
           );
         })}
       </Row>
+      <Txt weight="medium" size={14}>שנה</Txt>
+      <Row gap={8} style={{ flexWrap: 'wrap' }}>
+        {years.map((y) => (
+          <Chip key={y} label={hebrewYear(y)} selected={term?.year === y} onPress={() => setTerm({ year: y, part: term?.part ?? 'a' })} />
+        ))}
+      </Row>
+      <Txt weight="medium" size={14}>סמסטר</Txt>
+      <Row gap={8} style={{ flexWrap: 'wrap' }}>
+        {TERM_PARTS.map((p) => (
+          <Chip key={p} label={partLabel(p)} selected={term?.part === p} onPress={() => setTerm({ year: term?.year ?? thisYear, part: p })} />
+        ))}
+        <Chip label="בלי" selected={!term} onPress={() => setTerm(undefined)} />
+      </Row>
       <Button label="שמירה" onPress={save} />
       {course ? (
+        <Button
+          label={course.archived ? 'החזרה לרשימה' : 'הסתרת הקורס'}
+          variant="soft"
+          onPress={() => { upsert('courses', { ...course, archived: !course.archived }); onClose(); }}
+        />
+      ) : null}
+      {course && !course.externalId ? (
         <Button
           label={confirm ? `בטוח? יימחקו גם ${count} פריטים` : 'מחיקת הקורס'}
           variant="danger"
@@ -170,7 +195,7 @@ export function StudyItemSheet({
     <Sheet visible={visible} onClose={onClose} title={item ? 'עריכה' : 'הוספת חומר'}>
       <Txt weight="medium" size={14}>קורס</Txt>
       <Row gap={8} style={{ flexWrap: 'wrap' }}>
-        {data.courses.map((c) => (
+        {data.courses.filter((c) => !c.archived || c.id === course).map((c) => (
           <Chip key={c.id} label={c.name} selected={course === c.id} color={courseColor(t, c)} onPress={() => setCourse(c.id)} />
         ))}
       </Row>
