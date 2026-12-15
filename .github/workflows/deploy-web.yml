@@ -1,0 +1,53 @@
+name: Deploy web app
+
+# Builds the web version and publishes it to GitHub Pages at
+# https://naamameray.github.io/orbit/ on every push to main.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+env:
+  # Public by design: the anon key only allows what the row-level security
+  # policies in supabase/schema.sql allow (each user reads and writes their own row).
+  EXPO_PUBLIC_SUPABASE_URL: https://djibyijaszijjrfotxpc.supabase.co
+  EXPO_PUBLIC_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRqaWJ5aWphc3ppampyZm90eHBjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczNDY3NTYsImV4cCI6MjExMjkyMjc1Nn0._w9g2DzC1FtfV0mu-ehFEUHlo0m3K1vL2PpAVGBsMSk
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx expo export -p web
+      # Single-page app: unknown paths (a refreshed tab) fall back to the app.
+      - run: cp dist/index.html dist/404.html && touch dist/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
