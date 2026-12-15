@@ -1,0 +1,106 @@
+/// <reference types="jest" />
+import { applyMoodle, applyPortal, findRows, parseLooseDate, plainText, MoodleSnapshot } from './lms';
+import type { AppData } from '../state/types';
+
+const defaultData = (): AppData => ({
+  version: 1,
+  settings: {} as AppData['settings'],
+  tasks: [], exams: [], jobs: [], shifts: [], courses: [], studyItems: [],
+});
+
+let n = 0;
+const id = () => `id${n++}`;
+const color = () => 'study';
+const now = new Date(2026, 11, 15, 12, 0);
+const ts = (y: number, m: number, d: number, h = 23, mi = 59) => Math.floor(new Date(y, m - 1, d, h, mi).getTime() / 1000);
+
+const snap = (events: MoodleSnapshot['events']): MoodleSnapshot => ({
+  site: 'https://moodle.example.ac.il',
+  courses: [
+    { id: 11, name: 'מבוא לכלכלה', url: 'https://moodle.example.ac.il/course/view.php?id=11', sections: [
+      { name: 'שבוע 1', items: [{ name: 'מצגת הרצאה 1<span class="accesshide"> קובץ</span>', url: 'u1', kind: 'resource' }] },
+    ] },
+    { id: 12, name: 'סטטיסטיקה א&#039;', url: 'u', sections: [] },
+  ],
+  events,
+  from: ts(2026, 12, 8, 0, 0),
+  to: ts(2027, 4, 15),
+});
+
+describe('applyMoodle', () => {
+  const base: AppData = { ...defaultData(), courses: [{ id: 'mine', name: "סטטיסטיקה א'", color: 'exams' }] };
+  const first = applyMoodle(base, snap([
+    { id: 1, name: 'מטלה 1 - תאריך הגשה', courseId: 11, timesort: ts(2026, 12, 20), url: 'a1', modulename: 'assign' },
+    { id: 2, name: 'בוחן 2', courseId: 12, timesort: ts(2026, 12, 22), modulename: 'quiz' },
+  ]), now, id, color);
+
+  it('creates missing courses and matches existing ones by name', () => {
+    expect(first.data.courses).toHaveLength(2);
+    expect(first.data.courses.find((c) => c.id === 'mine')?.externalId).toBe('moodle:12');
+    expect(first.summary.newCourses).toBe(1);
+  });
+
+  it('adds open assignments with local due dates and clean titles', () => {
+    expect(first.summary.added).toBe(2);
+    const a = first.data.studyItems.find((i) => i.externalId === 'moodle-ev:1')!;
+    expect(a).toMatchObject({ title: 'מטלה 1', dueDate: '2026-12-20', kind: 'assignment', url: 'a1' });
+    expect(first.data.studyItems.find((i) => i.externalId === 'moodle-ev:2')!.courseId).toBe('mine');
+  });
+
+  it('keeps course materials, cleaned', () => {
+    const c = first.data.lms!.moodle!.courses[0];
+    expect(c.sections[0].items[0].name).toBe('מצגת הרצאה 1 קובץ');
+    expect(first.data.lms!.moodle!.courses[1].name).toBe("סטטיסטיקה א'");
+  });
+
+  it('on the next sync: no duplicates, moved dates update, submitted ones are marked done', () => {
+    const second = applyMoodle(first.data, snap([
+      { id: 2, name: 'בוחן 2', courseId: 12, timesort: ts(2026, 12, 23), modulename: 'quiz' },
+    ]), now, id, color);
+    expect(second.summary).toMatchObject({ added: 0, updated: 1, completed: 1, newCourses: 0 });
+    expect(second.data.studyItems.find((i) => i.externalId === 'moodle-ev:1')!.done).toBe(true);
+    expect(second.data.studyItems.find((i) => i.externalId === 'moodle-ev:2')!.dueDate).toBe('2026-12-23');
+    expect(second.data.courses).toHaveLength(2);
+  });
+});
+
+describe('portal', () => {
+  it('finds rows wherever they are nested', () => {
+    expect(findRows({ success: true, data: { items: [{ a: 1 }] } })).toEqual([{ a: 1 }]);
+    expect(findRows({ tests: [{ b: 2 }] })).toEqual([{ b: 2 }]);
+    expect(findRows('nope')).toEqual([]);
+  });
+
+  it('reads the date formats the portal may use', () => {
+    expect(parseLooseDate('2027-01-20T09:00:00')).toEqual({ date: '2027-01-20', time: '09:00' });
+    expect(parseLooseDate('20/01/2027 13:30')).toEqual({ date: '2027-01-20', time: '13:30' });
+    expect(parseLooseDate('2027-01-20T00:00:00')).toEqual({ date: '2027-01-20', time: undefined });
+    expect(parseLooseDate('/Date(1800000000000)/')?.date).toMatch(/^2027-01-1[45]$/);
+    expect(parseLooseDate('soon')).toBeNull();
+  });
+
+  it('adds exams once, links them to courses, adopts a hand-typed one, and keeps grades', () => {
+    const data: AppData = {
+      ...defaultData(),
+      courses: [{ id: 'eco', name: 'מבוא לכלכלה', color: 'study' }],
+      exams: [{ id: 'typed', course: 'אלגוריתמים', date: '2027-02-01', readiness: 40 }],
+    };
+    const tests = { tests: [
+      { courseName: 'מבוא לכלכלה', testTimeTypeName: "מועד א'", startDate: '2027-01-20T09:00:00' },
+      { courseName: 'אלגוריתמים', testTimeTypeName: "מועד א'", startDate: '2027-02-01T09:00:00' },
+    ] };
+    const grades = { items: [{ courseName: 'מבוא למחשבים', finalGrade: 92, academicYearName: 'תשפ"ו' }] };
+    const r = applyPortal(data, { tests, grades }, now, id);
+    expect(r.data.exams).toHaveLength(2);
+    expect(r.data.exams.find((e) => e.course === 'מבוא לכלכלה')).toMatchObject({ courseId: 'eco', term: "מועד א'", time: '09:00' });
+    expect(r.data.exams.find((e) => e.id === 'typed')).toMatchObject({ readiness: 40, time: '09:00' });
+    expect(r.data.lms!.levnet!.grades).toEqual([{ course: 'מבוא למחשבים', grade: '92', year: 'תשפ"ו', semester: undefined }]);
+    const again = applyPortal(r.data, { tests, grades }, now, id);
+    expect(again.data.exams).toHaveLength(2);
+    expect(again.summary.exams).toBe(0);
+  });
+});
+
+it('plainText strips tags and entities', () => {
+  expect(plainText('<b>א&amp;ב</b>&nbsp; ג')).toBe('א&ב ג');
+});

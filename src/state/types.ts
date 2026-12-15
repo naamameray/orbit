@@ -29,6 +29,8 @@ export interface Course {
   name: string;
   /** Key into the theme's module colours. */
   color: string;
+  /** "moodle:<id>" when it came from Moodle. */
+  externalId?: string;
 }
 
 export interface StudyItem {
@@ -44,6 +46,8 @@ export interface StudyItem {
   doneAt?: string;
   /** Calendar UID when imported, so re-importing does not duplicate. */
   externalId?: string;
+  /** Link to the activity (e.g. the Moodle assignment page). */
+  url?: string;
 }
 
 export interface Exam {
@@ -58,6 +62,8 @@ export interface Exam {
   term?: string;
   /** 0–100 */
   readiness: number;
+  /** Set when it came from the student portal (Levnet). */
+  externalId?: string;
 }
 
 export interface ClockIn {
@@ -83,6 +89,40 @@ export interface Settings {
   studyMinutesPerDay: number;
   /** Days of the week with no studying (0 = Sunday … 6 = Saturday). */
   studyDaysOff: number[];
+  /** The user's Moodle address, e.g. https://moodle.jct.ac.il */
+  moodleSite: string;
+}
+
+/** What was read from the learning systems, shown as-is in the study tab. */
+export interface LmsMaterial {
+  name: string;
+  url?: string;
+  /** Moodle module type: resource, assign, url, forum, quiz, page, folder… */
+  kind: string;
+}
+
+export interface LmsSection {
+  name: string;
+  items: LmsMaterial[];
+}
+
+export interface MoodleCourse {
+  id: number;
+  name: string;
+  url: string;
+  sections: LmsSection[];
+}
+
+export interface PortalGrade {
+  course: string;
+  grade?: string;
+  year?: string;
+  semester?: string;
+}
+
+export interface LmsData {
+  moodle?: { site: string; syncedAt: string; courses: MoodleCourse[] };
+  levnet?: { syncedAt: string; grades: PortalGrade[] };
 }
 
 export interface AppData {
@@ -94,6 +134,7 @@ export interface AppData {
   shifts: Shift[];
   courses: Course[];
   studyItems: StudyItem[];
+  lms?: LmsData;
 }
 
 export type CollectionKey = 'tasks' | 'exams' | 'jobs' | 'shifts' | 'courses' | 'studyItems';

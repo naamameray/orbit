@@ -9,8 +9,10 @@ import { dayLetter, daysBetween, shortDate, today } from '../../lib/dates';
 import { courseColor, minutesLabel, StudyRow } from '../../components/study/common';
 import { CourseSheet, ImportSheet, StudyItemSheet, StudySettingsSheet } from '../../components/study/sheets';
 import { ExamsView } from '../../components/study/ExamsView';
+import { Connections } from '../../components/study/Connections';
+import { MaterialsView } from '../../components/study/MaterialsView';
 
-type Segment = 'plan' | 'courses' | 'exams';
+type Segment = 'plan' | 'courses' | 'exams' | 'materials';
 
 export default function StudyScreen() {
   const { data } = useData();
@@ -18,21 +20,28 @@ export default function StudyScreen() {
   const hasStudy = isOn(m, 'study');
   const hasExams = isOn(m, 'exams');
   const [segment, setSegment] = useState<Segment>(hasStudy ? 'plan' : 'exams');
-  const seg: Segment = !hasStudy ? 'exams' : !hasExams && segment === 'exams' ? 'plan' : segment;
+  const hasLms = !!(data.lms?.moodle || data.lms?.levnet?.grades.length);
+  const seg: Segment = !hasStudy
+    ? 'exams'
+    : (!hasExams && segment === 'exams') || (!hasLms && segment === 'materials')
+      ? 'plan'
+      : segment;
 
   if (!hasStudy) return <ExamsView />;
 
   return (
     <Screen>
       <Txt weight="bold" size={26}>לימודים</Txt>
-      <Row gap={8}>
+      <Row gap={8} style={{ flexWrap: 'wrap' }}>
         <Chip label="תוכנית" selected={seg === 'plan'} onPress={() => setSegment('plan')} />
         <Chip label="קורסים" selected={seg === 'courses'} onPress={() => setSegment('courses')} />
         {hasExams ? <Chip label="מבחנים" selected={seg === 'exams'} onPress={() => setSegment('exams')} /> : null}
+        {hasLms ? <Chip label="מודל וציונים" selected={seg === 'materials'} onPress={() => setSegment('materials')} /> : null}
       </Row>
       {seg === 'plan' ? <PlanView onGoCourses={() => setSegment('courses')} /> : null}
       {seg === 'courses' ? <CoursesView /> : null}
       {seg === 'exams' ? <ExamsView embedded /> : null}
+      {seg === 'materials' ? <MaterialsView /> : null}
     </Screen>
   );
 }
@@ -83,10 +92,11 @@ function PlanView({ onGoCourses }: { onGoCourses: () => void }) {
       <>
         <Card>
           <Txt weight="bold" size={18}>בואי נבנה לך תוכנית ✦</Txt>
-          <Txt size={14}>מוסיפים קורסים ואת החומר שלהם (הרצאות, תרגולים, מטלות), והאפליקציה מחלקת לך אותו לימים – לפי מועדי ההגשה והמבחנים, ולפי כמה זמן יש לך ביום.</Txt>
-          <Button label="הוספת קורס" icon="plus" onPress={onGoCourses} />
-          <Button label="ייבוא מטלות ממודל" icon="calendar" variant="soft" onPress={() => setImporting(true)} />
+          <Txt size={14}>מתחברים למודל (או מוסיפים קורסים ידנית), והאפליקציה מחלקת לך את החומר לימים – לפי מועדי ההגשה והמבחנים, ולפי כמה זמן יש לך ביום.</Txt>
+          <Button label="הוספת קורס ידנית" icon="plus" variant="soft" onPress={onGoCourses} />
+          <Button label="ייבוא מקובץ לוח שנה" icon="calendar" variant="ghost" onPress={() => setImporting(true)} />
         </Card>
+        <Connections />
         {sheets}
       </>
     );
@@ -252,6 +262,8 @@ function CoursesView() {
           </Card>
         );
       })}
+
+      <Connections />
 
       <CourseSheet visible={addingCourse} onClose={() => setAddingCourse(false)} />
       <CourseSheet visible={!!editingCourse} onClose={() => setEditingCourse(null)} course={editingCourse} />

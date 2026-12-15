@@ -19,6 +19,7 @@ export function defaultData(): AppData {
       clockIn: null,
       studyMinutesPerDay: 120,
       studyDaysOff: [6],
+      moodleSite: '',
     },
     tasks: [],
     exams: [],
@@ -47,6 +48,7 @@ export function migrate(raw: unknown): AppData {
     shifts: Array.isArray(r.shifts) ? r.shifts : [],
     courses: Array.isArray(r.courses) ? r.courses : [],
     studyItems: Array.isArray(r.studyItems) ? r.studyItems : [],
+    lms: r.lms && typeof r.lms === 'object' ? r.lms : undefined,
   };
 }
 
