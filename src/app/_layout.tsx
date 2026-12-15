@@ -9,6 +9,7 @@ import { DataProvider, useData } from '../state/DataProvider';
 import { LoginScreen, NewPasswordScreen } from '../screens/LoginScreen';
 import { OnboardingScreen } from '../screens/OnboardingScreen';
 import { THEMES } from '../theme/themes';
+import { UpdateBanner } from '../components/UpdateBanner';
 
 // The whole app is Hebrew, right to left.
 I18nManager.allowRTL(true);
@@ -62,6 +63,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
+      {fontsLoaded ? <UpdateBanner /> : null}
       {fontsLoaded ? (
         <AuthProvider>
           <Gate />
