@@ -27,7 +27,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={tab('היום', 'today')} />
       <Tabs.Screen name="tasks" options={tab('משימות', 'tasks')} />
-      <Tabs.Screen name="exams" options={tab('מבחנים', 'study', isOn(m, 'exams'))} />
+      <Tabs.Screen name="study" options={tab(isOn(m, 'study') ? 'לימודים' : 'מבחנים', 'study', isOn(m, 'study') || isOn(m, 'exams'))} />
       <Tabs.Screen name="money" options={tab('כסף', 'money', isOn(m, 'money') || isOn(m, 'work'))} />
       <Tabs.Screen name="settings" options={tab('הגדרות', 'settings')} />
     </Tabs>

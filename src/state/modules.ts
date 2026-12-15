@@ -12,7 +12,7 @@ export interface ModuleInfo {
 
 export const MODULES: ModuleInfo[] = [
   { id: 'calendar', name: 'יומן ומשימות', description: 'תמיד כאן – הבסיס', ready: true, core: true },
-  { id: 'study', name: 'לימודים', description: 'קורסים ותוכנית למידה', ready: false },
+  { id: 'study', name: 'לימודים', description: 'קורסים, תוכנית למידה וייבוא ממודל', ready: true },
   { id: 'exams', name: 'מבחנים', description: 'ספירה לאחור ומד מוכנות', ready: true },
   { id: 'money', name: 'כסף ושכר', description: 'ברוטו→נטו עם כל ההורדות', ready: true },
   { id: 'work', name: 'עבודות ומשמרות', description: 'שעון נוכחות ותעריפים', ready: true },

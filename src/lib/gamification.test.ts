@@ -45,3 +45,16 @@ describe('dates', () => {
   it('counts days across months', () => expect(daysBetween('2026-12-15', '2027-01-03')).toBe(19));
   it('adds days across months', () => expect(addDays('2026-12-30', 3)).toBe('2027-01-02'));
 });
+
+describe('study XP', () => {
+  const { totalXp: total, studyXp: sx } = require('./gamification');
+  it('counts finished study items, assignments worth more', () => {
+    const items = [
+      { id: '1', courseId: 'c', title: 'הרצאה 1', kind: 'lecture', minutes: 90, done: true },
+      { id: '2', courseId: 'c', title: 'מטלה 1', kind: 'assignment', minutes: 120, done: true },
+      { id: '3', courseId: 'c', title: 'הרצאה 2', kind: 'lecture', minutes: 90, done: false },
+    ];
+    expect(sx(items[1])).toBe(40);
+    expect(total([], [], items)).toBe(65);
+  });
+});

@@ -11,6 +11,8 @@ import type { Task } from '../../state/types';
 import { levelFromXp, streak, taskXp, totalXp, xpLabel } from '../../lib/gamification';
 import { currentMonth, daysBetween, greeting, longHebrewDate, today } from '../../lib/dates';
 import { computeMonth } from '../../lib/salary';
+import { buildPlan } from '../../lib/planner';
+import { minutesLabel, StudyRow } from '../../components/study/common';
 
 export default function TodayScreen() {
   const { data, theme: t, upsert } = useData();
@@ -19,9 +21,22 @@ export default function TodayScreen() {
   const [adding, setAdding] = useState(false);
   const day = today();
 
-  const xp = totalXp(data.tasks, data.shifts);
+  const xp = totalXp(data.tasks, data.shifts, data.studyItems);
   const lvl = levelFromXp(xp);
-  const fire = streak(data.tasks);
+  const fire = streak(data.tasks, day, data.studyItems);
+
+  const studyToday = useMemo(() => {
+    if (!isOn(s.modules, 'study') || data.studyItems.length === 0) return null;
+    return buildPlan({
+      items: data.studyItems,
+      courses: data.courses,
+      exams: data.exams,
+      from: day,
+      days: 14,
+      minutesPerDay: s.studyMinutesPerDay,
+      daysOff: s.studyDaysOff,
+    }).days[0];
+  }, [data.studyItems, data.courses, data.exams, day, s.modules, s.studyMinutesPerDay, s.studyDaysOff]);
 
   const todays = useMemo(
     () =>
@@ -87,16 +102,33 @@ export default function TodayScreen() {
         rest.map((task) => <TaskRow key={task.id} task={task} onEdit={setEditing} showDate={task.date !== day} />)
       )}
 
+      {studyToday && studyToday.entries.length ? (
+        <>
+          <SectionTitle
+            action={
+              <Pressable accessibilityRole="button" onPress={() => router.navigate('/study')} hitSlop={8}>
+                <Txt size={13} weight="medium" color={t.accent}>לתוכנית המלאה</Txt>
+              </Pressable>
+            }
+          >
+            {`ללמוד היום · ${minutesLabel(studyToday.minutes)}`}
+          </SectionTitle>
+          {studyToday.entries.map((e) => (
+            <StudyRow key={e.item.id} item={e.item} course={e.course} tight={e.tight} />
+          ))}
+        </>
+      ) : null}
+
       {(nextExam || month) ? (
         <Row gap={10} style={{ alignItems: 'stretch' }}>
           {nextExam ? (
-            <Pressable accessibilityRole="button" onPress={() => router.navigate('/exams')} style={{ flex: 1 }}>
+            <Pressable accessibilityRole="button" onPress={() => router.navigate('/study')} style={{ flex: 1 }}>
               <Card style={{ flex: 1, gap: 4 }}>
                 <Txt size={12} muted>מבחן קרוב</Txt>
                 <Txt weight="black" size={26} color={t.colors.exams}>
                   {daysBetween(day, nextExam.date) === 0 ? 'היום!' : `${daysBetween(day, nextExam.date)} ימים`}
                 </Txt>
-                <Txt size={13}>{nextExam.course} · מוכנות {nextExam.readiness}%</Txt>
+                <Txt size={13}>{data.courses.find((c) => c.id === nextExam.courseId)?.name ?? nextExam.course} · מוכנות {nextExam.readiness}%</Txt>
               </Card>
             </Pressable>
           ) : null}

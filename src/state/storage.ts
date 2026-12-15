@@ -17,11 +17,15 @@ export function defaultData(): AppData {
       autoDark: false,
       creditPoints: 2.25,
       clockIn: null,
+      studyMinutesPerDay: 120,
+      studyDaysOff: [6],
     },
     tasks: [],
     exams: [],
     jobs: [],
     shifts: [],
+    courses: [],
+    studyItems: [],
   };
 }
 
@@ -41,6 +45,8 @@ export function migrate(raw: unknown): AppData {
     exams: Array.isArray(r.exams) ? r.exams : [],
     jobs: Array.isArray(r.jobs) ? r.jobs : [],
     shifts: Array.isArray(r.shifts) ? r.shifts : [],
+    courses: Array.isArray(r.courses) ? r.courses : [],
+    studyItems: Array.isArray(r.studyItems) ? r.studyItems : [],
   };
 }
 
