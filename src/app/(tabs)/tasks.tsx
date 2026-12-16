@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Chip, Empty, IconButton, Row, Screen, SectionTitle, Txt } from '../../components/ui';
+import { Button, Chip, Empty, IconButton, Row, Screen, SectionTitle, Txt } from '../../components/ui';
 import { TaskRow } from '../../components/TaskRow';
 import { TaskSheet } from '../../components/TaskSheet';
+import { FileImportSheet } from '../../components/FileImportSheet';
 import { useData } from '../../state/DataProvider';
 import type { Task } from '../../state/types';
 import { addDays, dayLetter, today, weekStart } from '../../lib/dates';
@@ -16,6 +17,7 @@ export default function TasksScreen() {
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<Task | null>(null);
   const [weekOffset, setWeekOffset] = useState(0);
+  const [importing, setImporting] = useState(false);
 
   const start = addDays(weekStart(today()), weekOffset * 7);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
@@ -40,7 +42,10 @@ export default function TasksScreen() {
     <Screen>
       <Row style={{ justifyContent: 'space-between' }}>
         <Txt weight="bold" size={26}>משימות</Txt>
-        <IconButton icon="plus" label="משימה חדשה" filled onPress={() => setAdding(true)} />
+        <Row gap={8}>
+          <Button small label="מקובץ" icon="calendar" variant="soft" onPress={() => setImporting(true)} />
+          <IconButton icon="plus" label="משימה חדשה" filled onPress={() => setAdding(true)} />
+        </Row>
       </Row>
 
       <View style={{ backgroundColor: t.surface, borderRadius: 20, padding: 12, gap: 10 }}>
@@ -92,6 +97,7 @@ export default function TasksScreen() {
 
       <TaskSheet visible={adding} onClose={() => setAdding(false)} defaultDate={filter === 'day' ? selected : undefined} />
       <TaskSheet visible={!!editing} onClose={() => setEditing(null)} task={editing} />
+      <FileImportSheet visible={importing} onClose={() => setImporting(false)} />
     </Screen>
   );
 }
