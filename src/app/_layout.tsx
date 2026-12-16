@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { ActivityIndicator, I18nManager, Platform, Pressable, Text, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { useFonts, Rubik_400Regular, Rubik_500Medium, Rubik_700Bold, Rubik_800ExtraBold } from '@expo-google-fonts/rubik';
 import { AuthProvider, useAuth } from '../state/AuthProvider';
 import { DataProvider, useData } from '../state/DataProvider';
@@ -86,6 +86,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       {fontsLoaded ? <UpdateBanner /> : null}
+      {fontsLoaded && process.env.EXPO_PUBLIC_CHANNEL === 'preview' ? <PreviewLabel /> : null}
       {fontsLoaded ? (
         <AuthProvider>
           <Gate />
@@ -94,5 +95,16 @@ export default function RootLayout() {
         <Splash />
       )}
     </SafeAreaProvider>
+  );
+}
+
+/** Marks the preview site (unreleased work), so it is never mistaken for the app. */
+function PreviewLabel() {
+  return (
+    <SafeAreaView edges={['top']} style={{ backgroundColor: '#F59E0B' }}>
+      <Text style={{ fontFamily: 'Rubik_700Bold', fontSize: 12, color: '#1F1300', textAlign: 'center', paddingVertical: 3 }}>
+        גרסת ניסיון – לא שוחררה עדיין
+      </Text>
+    </SafeAreaView>
   );
 }
