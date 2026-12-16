@@ -2,6 +2,9 @@ name: Deploy web app
 
 # Builds the web version and publishes it to GitHub Pages at
 # https://naamameray.github.io/orbit/ on every push to main.
+# The mvp branch (work not released yet) is built next to it, at
+# https://naamameray.github.io/orbit/preview/ – same accounts, same data.
+# Pages deploys only from main, so after pushing mvp, run this workflow by hand.
 
 on:
   push:
@@ -42,6 +45,26 @@ jobs:
       # Single-page app: unknown paths (a refreshed tab) fall back to the app.
       - run: cp dist/index.html dist/404.html && touch dist/.nojekyll
       - run: echo '{"build":"${{ github.sha }}"}' > dist/app-version.json
+      # The preview: the mvp branch, built under /orbit/preview.
+      - id: preview
+        run: |
+          if git fetch --depth=1 origin mvp; then
+            git worktree add ../preview FETCH_HEAD
+            echo "sha=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.preview.outputs.sha
+        working-directory: ../preview
+        run: |
+          sed -i 's#"baseUrl": "/orbit"#"baseUrl": "/orbit/preview"#' app.json
+          npm ci
+          npx expo export -p web
+          echo '{"build":"${{ steps.preview.outputs.sha }}"}' > dist/app-version.json
+          cp -r dist "$GITHUB_WORKSPACE/dist/preview"
+        env:
+          EXPO_PUBLIC_BUILD_ID: ${{ steps.preview.outputs.sha }}
+          EXPO_PUBLIC_CHANNEL: preview
+      # A refreshed page inside the preview reopens the preview, not the released app.
+      - run: sed -i 's#<head>#<head><script>if(/^\/orbit\/preview\/./.test(location.pathname))location.replace("/orbit/preview/")</script>#' dist/404.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
