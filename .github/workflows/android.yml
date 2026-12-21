@@ -2,12 +2,16 @@ name: Build Android app
 
 # Builds an installable APK and publishes it as the "android-latest" release:
 # https://github.com/naamameray/orbit/releases/latest/download/orbit.apk
+#
+# Only native changes need a new APK. Everything else (screens, fixes) reaches
+# the installed app as an in-app update, published by deploy-web.yml.
+# A change to native code or native packages must also raise "runtimeVersion"
+# in app.json, so older APKs never load JavaScript they cannot run.
 
 on:
   push:
     branches: [main]
     paths:
-      - 'src/**'
       - 'assets/**'
       - 'app.json'
       - 'package.json'
@@ -43,6 +47,13 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
+      # GitHub Pages cannot send the expo-protocol-version header, so the app
+      # treats a response without it as protocol 1 (a plain JSON manifest).
+      - name: Accept in-app updates from GitHub Pages
+        run: |
+          f=node_modules/expo-updates/android/src/main/java/expo/modules/updates/loader/FileDownloader.kt
+          sed -i 's/protocolVersionRaw = responseHeaders\["expo-protocol-version"\],/protocolVersionRaw = responseHeaders["expo-protocol-version"] ?: "1",/' "$f"
+          grep -q 'responseHeaders\["expo-protocol-version"\] ?: "1"' "$f"
       - run: npm run typecheck
       - run: npm test
       - run: npx expo prebuild -p android --no-install --clean

@@ -30,7 +30,8 @@
     },
     "plugins": [
       "expo-router",
-      "expo-font"
+      "expo-font",
+      "expo-updates"
     ],
     "scheme": "orbit",
     "extra": {
@@ -40,6 +41,13 @@
     "experiments": {
       "typedRoutes": false,
       "baseUrl": "/orbit"
+    },
+    "runtimeVersion": "1",
+    "updates": {
+      "url": "https://naamameray.github.io/orbit/updates/android/manifest.json",
+      "enabled": true,
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }

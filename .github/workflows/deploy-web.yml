@@ -45,6 +45,13 @@ jobs:
       # Single-page app: unknown paths (a refreshed tab) fall back to the app.
       - run: cp dist/index.html dist/404.html && touch dist/.nojekyll
       - run: echo '{"build":"${{ github.sha }}"}' > dist/app-version.json
+      # The in-app update for the Android app: the same code, bundled for
+      # Android, at /orbit/updates/android/manifest.json (see app.json "updates").
+      - name: In-app update for Android
+        run: |
+          npx expo export -p android --output-dir dist-android
+          npx expo config --json --type public > expo-config.json
+          node scripts/ota-manifest.mjs dist-android dist/updates/android https://naamameray.github.io/orbit/updates/android expo-config.json
       # The preview: the mvp branch, built under /orbit/preview.
       - id: preview
         run: |

@@ -1,13 +1,19 @@
 import React, { useEffect, useState } from 'react';
 import { AppState, Linking, Platform, Pressable, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Constants from 'expo-constants';
+import * as Updates from 'expo-updates';
 import { appUrl } from '../lib/supabase';
 import { THEMES } from '../theme/themes';
 
 /** Set by the deploy workflow; empty in development, which turns the check off. */
 const BUILD = process.env.EXPO_PUBLIC_BUILD_ID ?? '';
-/** Set by the Android workflow: the build number of this APK. */
-const ANDROID_BUILD = Number(process.env.EXPO_PUBLIC_ANDROID_BUILD ?? 0);
+/**
+ * The build number of the installed APK (its versionCode, set by the Android
+ * workflow). Read from the native side, because the JavaScript now arrives as
+ * an in-app update and no longer matches a single APK.
+ */
+export const ANDROID_BUILD = Number(Constants.nativeBuildVersion ?? process.env.EXPO_PUBLIC_ANDROID_BUILD ?? 0) || 0;
 
 const RELEASE_API = 'https://api.github.com/repos/naamameray/orbit/releases/tags/android-latest';
 const APK_URL = 'https://github.com/naamameray/orbit/releases/latest/download/orbit.apk';
@@ -57,6 +63,50 @@ async function installApk(onProgress: (p: number) => void): Promise<void> {
 }
 
 /**
+ * In-app updates for the Android app: new screens and fixes arrive without
+ * installing anything. The app checks on launch and whenever it comes back to
+ * the front, downloads in the background, and switches on the next start, or
+ * right away with one tap on the banner.
+ */
+function LiveUpdateBanner() {
+  const { isUpdatePending } = Updates.useUpdates();
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!Updates.isEnabled) return;
+    const pull = async () => {
+      try {
+        const check = await Updates.checkForUpdateAsync();
+        if (check.isAvailable) await Updates.fetchUpdateAsync();
+      } catch {
+        // Offline or the server is busy: try again next time.
+      }
+    };
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && pull());
+    return () => sub.remove();
+  }, []);
+
+  if (!isUpdatePending) return null;
+  return (
+    <SafeAreaView edges={['top']} style={{ backgroundColor: THEMES.light.accent }}>
+      <Pressable
+        accessibilityRole="button"
+        disabled={busy}
+        onPress={() => {
+          setBusy(true);
+          Updates.reloadAsync().catch(() => setBusy(false));
+        }}
+        style={{ paddingVertical: 10, paddingHorizontal: 16, alignItems: 'center' }}
+      >
+        <Text style={{ fontFamily: 'Rubik_700Bold', fontSize: 14, color: '#FFFFFF', writingDirection: 'rtl' }}>
+          {busy ? 'מעדכנים…' : 'גרסה חדשה מוכנה ✦ לוחצים כאן להפעלה מחדש'}
+        </Text>
+      </Pressable>
+    </SafeAreaView>
+  );
+}
+
+/**
  * Offers a one-tap update. On the web: reload the newer page. In the
  * installed Android app: download the newer APK, which installs over the old
  * one and keeps all data.
@@ -98,7 +148,7 @@ export function UpdateBanner() {
       .finally(() => setProgress(null));
   };
 
-  if (!stale) return null;
+  if (!stale) return Platform.OS === 'android' && Updates.isEnabled ? <LiveUpdateBanner /> : null;
   const label = web
     ? 'יש גרסה חדשה ✦ לעדכון – לוחצים כאן'
     : progress !== null

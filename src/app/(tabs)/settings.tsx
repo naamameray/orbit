@@ -9,6 +9,9 @@ import { useAuth } from '../../state/AuthProvider';
 import { useData } from '../../state/DataProvider';
 import { MODULES } from '../../state/modules';
 import { TAX_CONFIG } from '../../lib/salary';
+import * as Updates from 'expo-updates';
+import { ANDROID_BUILD } from '../../components/UpdateBanner';
+import { shortDate, toISODate } from '../../lib/dates';
 
 export default function SettingsScreen() {
   const auth = useAuth();
@@ -105,7 +108,7 @@ export default function SettingsScreen() {
       </Card>
 
       <Button small variant="ghost" label="להתחיל מחדש את הפתיחה" onPress={() => updateSettings({ onboarded: false })} />
-      <Txt size={12} muted style={{ textAlign: 'center' }}>Orbit · גרסה 0.2 · {Platform.OS}{process.env.EXPO_PUBLIC_ANDROID_BUILD ? ` · בנייה ${process.env.EXPO_PUBLIC_ANDROID_BUILD}` : ''}</Txt>
+      <Txt size={12} muted style={{ textAlign: 'center' }}>Orbit · גרסה 0.2 · {Platform.OS}{ANDROID_BUILD ? ` · בנייה ${ANDROID_BUILD}` : ''}{Updates.isEnabled && Updates.createdAt && !Updates.isEmbeddedLaunch ? ` · עדכון ${shortDate(toISODate(Updates.createdAt))}` : ''}</Txt>
     </Screen>
   );
 }
