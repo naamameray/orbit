@@ -58,3 +58,13 @@ describe('study XP', () => {
     expect(total([], [], items)).toBe(65);
   });
 });
+
+describe('habits and projects', () => {
+  const { totalXp, streak } = require('./gamification');
+  test('earn XP and keep the streak', () => {
+    const habits = [{ id: 'h', title: 'מים', emoji: '💧', color: 'sport', days: [], doneDates: ['2026-12-20', '2026-12-21'], createdAt: '' }];
+    const projects = [{ id: 'p', title: 'דירה', color: 'projects', createdAt: '', steps: [{ id: 's', title: 'א', done: true, doneAt: '2026-12-19T10:00:00' }] }];
+    expect(totalXp([], [], [], { habits, projects })).toBe(35);
+    expect(streak([], '2026-12-21', [], { habits, projects })).toBe(3);
+  });
+});

@@ -29,6 +29,8 @@ export function defaultData(): AppData {
     shifts: [],
     courses: [],
     studyItems: [],
+    habits: [],
+    projects: [],
   };
 }
 
@@ -50,6 +52,8 @@ export function migrate(raw: unknown): AppData {
     shifts: Array.isArray(r.shifts) ? r.shifts : [],
     courses: Array.isArray(r.courses) ? r.courses : [],
     studyItems: Array.isArray(r.studyItems) ? r.studyItems : [],
+    habits: Array.isArray(r.habits) ? r.habits : [],
+    projects: Array.isArray(r.projects) ? r.projects : [],
     lms: r.lms && typeof r.lms === 'object' ? r.lms : undefined,
   }, new Date());
 }

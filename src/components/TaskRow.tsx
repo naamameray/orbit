@@ -7,20 +7,23 @@ import type { Task } from '../state/types';
 import { taskXp } from '../lib/gamification';
 import { shortDate, today } from '../lib/dates';
 import { CATEGORIES } from './TaskSheet';
+import { useToggleTask } from '../state/actions';
+import { REPEATS } from '../lib/habits';
 
 export function TaskRow({ task, onEdit, showDate }: { task: Task; onEdit: (t: Task) => void; showDate?: boolean }) {
-  const { theme: t, upsert } = useData();
+  const { theme: t } = useData();
+  const toggleTask = useToggleTask();
   const color = task.category === 'study' ? t.colors.study : task.category === 'work' ? t.colors.work : task.category === 'errand' ? t.colors.money : t.colors.calendar;
   const overdue = !task.done && task.date && task.date < today();
   const meta = [
     showDate && task.date ? shortDate(task.date) : null,
     task.time,
     CATEGORIES.find((c) => c.id === task.category)?.label,
+    task.repeat ? `↻ ${REPEATS.find((r) => r.id === task.repeat)?.label}` : null,
     overdue ? 'באיחור' : null,
   ].filter(Boolean).join(' · ');
 
-  const toggle = () =>
-    upsert('tasks', { ...task, done: !task.done, doneAt: task.done ? undefined : new Date().toISOString() });
+  const toggle = () => toggleTask(task);
 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: t.surface, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12 }}>

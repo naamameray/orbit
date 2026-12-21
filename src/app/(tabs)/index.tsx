@@ -13,18 +13,31 @@ import { currentMonth, daysBetween, greeting, longHebrewDate, today } from '../.
 import { computeMonth } from '../../lib/salary';
 import { buildPlan } from '../../lib/planner';
 import { minutesLabel, StudyRow } from '../../components/study/common';
+import { HabitCheck } from '../../components/HabitCheck';
+import { useToggleTask } from '../../state/actions';
+import { isDoneOn, isDueOn, projectProgress } from '../../lib/habits';
 
 export default function TodayScreen() {
-  const { data, theme: t, upsert } = useData();
+  const { data, theme: t } = useData();
+  const toggleTask = useToggleTask();
   const w = useWords();
   const s = data.settings;
   const [editing, setEditing] = useState<Task | null>(null);
   const [adding, setAdding] = useState(false);
   const day = today();
 
-  const xp = totalXp(data.tasks, data.shifts, data.studyItems);
+  const extras = { habits: data.habits, projects: data.projects };
+  const xp = totalXp(data.tasks, data.shifts, data.studyItems, extras);
   const lvl = levelFromXp(xp, s.address);
-  const fire = streak(data.tasks, day, data.studyItems);
+  const fire = streak(data.tasks, day, data.studyItems, extras);
+  const showHabits = isOn(s.modules, 'sport');
+  const habitsToday = data.habits.filter((h) => !h.archived && isDueOn(h, day));
+  const habitsDone = habitsToday.filter((h) => isDoneOn(h, day)).length;
+  const showProjects = isOn(s.modules, 'projects');
+  const activeProjects = data.projects
+    .filter((p) => projectProgress(p) < 1 || p.steps.length === 0)
+    .sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999'))
+    .slice(0, 3);
 
   const studyToday = useMemo(() => {
     if (!isOn(s.modules, 'study') || data.studyItems.length === 0) return null;
@@ -85,7 +98,7 @@ export default function TodayScreen() {
             <Txt weight="medium" size={14} color={t.onAccent}>{boss.time ? `עד ${boss.time}` : 'היום'} · {xpLabel(taskXp(boss))}</Txt>
             <Pressable
               accessibilityRole="button"
-              onPress={() => upsert('tasks', { ...boss, done: true, doneAt: new Date().toISOString() })}
+              onPress={() => toggleTask(boss)}
               style={{ minHeight: 44, paddingHorizontal: 16, borderRadius: 999, backgroundColor: t.bg, justifyContent: 'center' }}
             >
               <Txt weight="bold" size={14} color={t.text}>ניצחתי אותו!</Txt>
@@ -102,6 +115,29 @@ export default function TodayScreen() {
       ) : (
         rest.map((task) => <TaskRow key={task.id} task={task} onEdit={setEditing} showDate={task.date !== day} />)
       )}
+
+      {showHabits ? (
+        <>
+          <SectionTitle
+            action={
+              <Pressable accessibilityRole="button" onPress={() => router.push('/habits')} hitSlop={8}>
+                <Txt size={13} weight="medium" color={t.accent}>{data.habits.length ? 'כל ההרגלים' : 'הוספת הרגל'}</Txt>
+              </Pressable>
+            }
+          >
+            {habitsToday.length ? `הרגלים · ${habitsDone}/${habitsToday.length}` : 'הרגלים'}
+          </SectionTitle>
+          {data.habits.length === 0 ? (
+            <Pressable accessibilityRole="button" onPress={() => router.push('/habits')}>
+              <Empty text="אימון, מים, קריאה – מוסיפים הרגל ומסמנים וי כל יום 🔥" />
+            </Pressable>
+          ) : habitsToday.length === 0 ? (
+            <Empty text="אין הרגלים מתוכננים להיום. יום מנוחה ✦" />
+          ) : (
+            habitsToday.map((h) => <HabitCheck key={h.id} habit={h} day={day} />)
+          )}
+        </>
+      ) : null}
 
       {studyToday && studyToday.entries.length ? (
         <>
@@ -143,6 +179,43 @@ export default function TodayScreen() {
             </Pressable>
           ) : null}
         </Row>
+      ) : null}
+
+      {showProjects ? (
+        <>
+          <SectionTitle
+            action={
+              <Pressable accessibilityRole="button" onPress={() => router.push('/projects')} hitSlop={8}>
+                <Txt size={13} weight="medium" color={t.accent}>{data.projects.length ? 'כל הפרויקטים' : 'פרויקט חדש'}</Txt>
+              </Pressable>
+            }
+          >
+            פרויקטים ויעדים
+          </SectionTitle>
+          {activeProjects.length === 0 ? (
+            <Pressable accessibilityRole="button" onPress={() => router.push('/projects')}>
+              <Empty text={data.projects.length ? 'כל הפרויקטים הושלמו 🏆 מה היעד הבא?' : 'יעד גדול? מפרקים אותו לשלבים ורואים את האחוזים עולים'} />
+            </Pressable>
+          ) : (
+            activeProjects.map((p) => {
+              const pct = projectProgress(p);
+              const color = (t.colors as Record<string, string>)[p.color] ?? t.colors.projects;
+              const next = p.steps.find((x) => !x.done);
+              return (
+                <Pressable key={p.id} accessibilityRole="button" onPress={() => router.push('/projects')}>
+                  <Card style={{ gap: 8 }}>
+                    <Row style={{ justifyContent: 'space-between' }}>
+                      <Txt weight="bold" size={15} style={{ flex: 1 }}>{p.title}</Txt>
+                      <Txt weight="bold" size={15} color={color}>{Math.round(pct * 100)}%</Txt>
+                    </Row>
+                    <ProgressBar value={pct} color={color} height={8} />
+                    {next ? <Txt size={13} muted>הצעד הבא: {next.title}</Txt> : null}
+                  </Card>
+                </Pressable>
+              );
+            })
+          )}
+        </>
       ) : null}
 
       <TaskSheet visible={adding} onClose={() => setAdding(false)} defaultDate={day} />

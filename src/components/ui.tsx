@@ -170,11 +170,12 @@ export function ProgressBar({ value, color, height = 10 }: { value: number; colo
 }
 
 export function Field({
-  label, value, onChangeText, placeholder, keyboardType, secure, autoFocus, hint, error, autoCapitalize, flex,
+  label, value, onChangeText, placeholder, keyboardType, secure, autoFocus, hint, error, autoCapitalize, flex, multiline, onSubmitEditing,
 }: {
   label: string; value: string; onChangeText: (s: string) => void; placeholder?: string;
   keyboardType?: 'default' | 'numeric' | 'decimal-pad' | 'email-address'; secure?: boolean; autoFocus?: boolean;
   hint?: string; error?: string | null; autoCapitalize?: 'none' | 'sentences'; flex?: boolean;
+  multiline?: boolean; onSubmitEditing?: () => void;
 }) {
   const t = useTheme();
   return (
@@ -190,8 +191,11 @@ export function Field({
         secureTextEntry={secure}
         autoFocus={autoFocus}
         autoCapitalize={autoCapitalize}
+        multiline={multiline}
+        onSubmitEditing={onSubmitEditing}
+        blurOnSubmit={onSubmitEditing ? false : undefined}
         style={{
-          minHeight: 50, borderRadius: 14, paddingHorizontal: 14, fontSize: 16, fontFamily: FONT.regular,
+          minHeight: multiline ? 100 : 50, paddingVertical: multiline ? 12 : undefined, textAlignVertical: multiline ? 'top' : undefined, borderRadius: 14, paddingHorizontal: 14, fontSize: 16, fontFamily: FONT.regular,
           color: t.text, backgroundColor: t.surfaceAlt, borderWidth: 1.5, borderColor: error ? t.danger : t.border,
           writingDirection: 'rtl',
         }}

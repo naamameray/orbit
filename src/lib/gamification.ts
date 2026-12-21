@@ -1,4 +1,4 @@
-import type { Shift, StudyItem, Task } from '../state/types';
+import type { Habit, Project, Shift, StudyItem, Task } from '../state/types';
 import { addDays, toISODate, today } from './dates';
 import type { Address } from './words';
 
@@ -9,7 +9,15 @@ export const XP = {
   study: 25,
   /** Handing in an assignment is worth more. */
   assignment: 40,
+  habit: 10,
+  projectStep: 15,
 };
+
+/** Habits and projects, which also earn XP and keep the streak going. */
+export interface Extras {
+  habits?: Habit[];
+  projects?: Project[];
+}
 
 /** "+40 XP" kept left-to-right inside Hebrew text. */
 export function xpLabel(n: number): string {
@@ -24,11 +32,13 @@ export function studyXp(item: Pick<StudyItem, 'kind'>): number {
   return item.kind === 'assignment' ? XP.assignment : XP.study;
 }
 
-export function totalXp(tasks: Task[], shifts: Shift[], study: StudyItem[] = []): number {
+export function totalXp(tasks: Task[], shifts: Shift[], study: StudyItem[] = [], extras: Extras = {}): number {
   return (
     tasks.filter((t) => t.done).reduce((s, t) => s + taskXp(t), 0) +
     shifts.length * XP.shift +
-    study.filter((i) => i.done).reduce((s, i) => s + studyXp(i), 0)
+    study.filter((i) => i.done).reduce((s, i) => s + studyXp(i), 0) +
+    (extras.habits ?? []).reduce((s, h) => s + h.doneDates.length * XP.habit, 0) +
+    (extras.projects ?? []).reduce((s, p) => s + p.steps.filter((x) => x.done).length * XP.projectStep, 0)
   );
 }
 
@@ -68,10 +78,12 @@ export function levelFromXp(xp: number, address: Address = 'n'): LevelInfo {
  * Days in a row with at least one finished task. Today counts if something is
  * done; if nothing is done yet today the streak from yesterday still stands.
  */
-export function streak(tasks: Task[], now = today(), study: StudyItem[] = []): number {
+export function streak(tasks: Task[], now = today(), study: StudyItem[] = [], extras: Extras = {}): number {
+  const steps = (extras.projects ?? []).flatMap((p) => p.steps);
   const days = new Set(
-    [...tasks, ...study].filter((t) => t.done && t.doneAt).map((t) => toISODate(new Date(t.doneAt!))),
+    [...tasks, ...study, ...steps].filter((t) => t.done && t.doneAt).map((t) => toISODate(new Date(t.doneAt!))),
   );
+  for (const h of extras.habits ?? []) h.doneDates.forEach((d) => days.add(d));
   let day = days.has(now) ? now : addDays(now, -1);
   let count = 0;
   while (days.has(day)) {

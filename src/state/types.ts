@@ -6,6 +6,8 @@ export type { Job, Shift };
 
 export type ModuleId = 'calendar' | 'study' | 'exams' | 'sport' | 'money' | 'work' | 'projects' | 'inbox';
 
+export type Repeat = 'daily' | 'weekdays' | 'weekly' | 'monthly';
+
 export type TaskCategory = 'general' | 'errand' | 'study' | 'work';
 
 export interface Task {
@@ -18,6 +20,8 @@ export interface Task {
   category: TaskCategory;
   /** The day's hardest task: double XP. */
   boss: boolean;
+  /** Comes back after it is done: the next copy is added on the next date. */
+  repeat?: Repeat;
   done: boolean;
   doneAt?: string;
   createdAt: string;
@@ -71,6 +75,39 @@ export interface Exam {
   readiness: number;
   /** Set when it came from the student portal (Levnet). */
   externalId?: string;
+}
+
+/** Something to do again and again: drink water, run, read. */
+export interface Habit {
+  id: string;
+  title: string;
+  emoji: string;
+  /** Key into the theme's module colours. */
+  color: string;
+  /** Days of the week it is due (0 = Sunday … 6 = Saturday). Empty means every day. */
+  days: number[];
+  /** YYYY-MM-DD of every day it was done. */
+  doneDates: string[];
+  createdAt: string;
+  archived?: boolean;
+}
+
+export interface ProjectStep {
+  id: string;
+  title: string;
+  done: boolean;
+  doneAt?: string;
+}
+
+/** A bigger goal broken into steps, with progress. */
+export interface Project {
+  id: string;
+  title: string;
+  color: string;
+  /** YYYY-MM-DD target date. */
+  due?: string;
+  steps: ProjectStep[];
+  createdAt: string;
 }
 
 export interface ClockIn {
@@ -150,7 +187,9 @@ export interface AppData {
   shifts: Shift[];
   courses: Course[];
   studyItems: StudyItem[];
+  habits: Habit[];
+  projects: Project[];
   lms?: LmsData;
 }
 
-export type CollectionKey = 'tasks' | 'exams' | 'jobs' | 'shifts' | 'courses' | 'studyItems';
+export type CollectionKey = 'tasks' | 'exams' | 'jobs' | 'shifts' | 'courses' | 'studyItems' | 'habits' | 'projects';

@@ -6,7 +6,7 @@ import type { AppData } from '../state/types';
 const defaultData = (): AppData => ({
   version: 1,
   settings: {} as AppData['settings'],
-  tasks: [], exams: [], jobs: [], shifts: [], courses: [], studyItems: [],
+  tasks: [], exams: [], jobs: [], shifts: [], courses: [], studyItems: [], habits: [], projects: [],
 });
 
 let n = 0;

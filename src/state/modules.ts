@@ -16,8 +16,8 @@ export const MODULES: ModuleInfo[] = [
   { id: 'exams', name: 'מבחנים', description: 'ספירה לאחור ומד מוכנות', ready: true },
   { id: 'money', name: 'כסף ושכר', description: 'ברוטו→נטו עם כל ההורדות', ready: true },
   { id: 'work', name: 'עבודות ומשמרות', description: 'שעון נוכחות ותעריפים', ready: true },
-  { id: 'sport', name: 'ספורט', description: 'המלצות אימון ורצפים', ready: false },
-  { id: 'projects', name: 'פרויקטים', description: 'שלבים ואחוזי התקדמות', ready: false },
+  { id: 'sport', name: 'הרגלים וספורט', description: 'אימונים, מים, קריאה – וי יומי ורצפים', ready: true },
+  { id: 'projects', name: 'פרויקטים ויעדים', description: 'שלבים ואחוזי התקדמות', ready: true },
   { id: 'inbox', name: 'קורא התראות', description: 'וואטסאפ ומייל ליומן (אנדרואיד)', ready: false },
 ];
 

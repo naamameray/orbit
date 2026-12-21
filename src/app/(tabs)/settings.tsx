@@ -105,7 +105,7 @@ export default function SettingsScreen() {
       </Card>
 
       <Button small variant="ghost" label="להתחיל מחדש את הפתיחה" onPress={() => updateSettings({ onboarded: false })} />
-      <Txt size={12} muted style={{ textAlign: 'center' }}>Orbit · גרסה 0.1 · {Platform.OS}{process.env.EXPO_PUBLIC_ANDROID_BUILD ? ` · בנייה ${process.env.EXPO_PUBLIC_ANDROID_BUILD}` : ''}</Txt>
+      <Txt size={12} muted style={{ textAlign: 'center' }}>Orbit · גרסה 0.2 · {Platform.OS}{process.env.EXPO_PUBLIC_ANDROID_BUILD ? ` · בנייה ${process.env.EXPO_PUBLIC_ANDROID_BUILD}` : ''}</Txt>
     </Screen>
   );
 }

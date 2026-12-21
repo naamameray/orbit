@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Button, Chip, Field, Row, Sheet, Toggle, Txt } from './ui';
 import { useData } from '../state/DataProvider';
 import { newId } from '../state/storage';
-import type { Task, TaskCategory } from '../state/types';
+import type { Repeat, Task, TaskCategory } from '../state/types';
+import { REPEATS } from '../lib/habits';
 import { addDays, parseUserDate, parseUserTime, shortDate, today } from '../lib/dates';
 
 export const CATEGORIES: { id: TaskCategory; label: string }[] = [
@@ -21,6 +22,7 @@ export function TaskSheet({ visible, onClose, task, defaultDate }: {
   const [time, setTime] = useState('');
   const [category, setCategory] = useState<TaskCategory>('general');
   const [boss, setBoss] = useState(false);
+  const [repeat, setRepeat] = useState<Repeat | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -30,6 +32,7 @@ export function TaskSheet({ visible, onClose, task, defaultDate }: {
     setTime(task?.time ?? '');
     setCategory(task?.category ?? 'general');
     setBoss(task?.boss ?? false);
+    setRepeat(task?.repeat);
     setError(null);
   }, [visible, task, defaultDate]);
 
@@ -40,6 +43,7 @@ export function TaskSheet({ visible, onClose, task, defaultDate }: {
     if (date.trim() && !d) return setError('תאריך לא תקין – למשל 20.12');
     const tm = time.trim() ? parseUserTime(time) : undefined;
     if (time.trim() && !tm) return setError('שעה לא תקינה – למשל 14:30');
+    if (repeat && !d) return setError('למשימה שחוזרת צריך תאריך התחלה');
     const item: Task = {
       id: task?.id ?? newId(),
       title: title.trim(),
@@ -47,6 +51,7 @@ export function TaskSheet({ visible, onClose, task, defaultDate }: {
       time: tm ?? undefined,
       category,
       boss,
+      repeat,
       done: task?.done ?? false,
       doneAt: task?.doneAt,
       createdAt: task?.createdAt ?? new Date().toISOString(),
@@ -77,6 +82,13 @@ export function TaskSheet({ visible, onClose, task, defaultDate }: {
       <Row gap={8} style={{ flexWrap: 'wrap' }}>
         {CATEGORIES.map((c) => (
           <Chip key={c.id} label={c.label} selected={category === c.id} onPress={() => setCategory(c.id)} />
+        ))}
+      </Row>
+      <Txt weight="medium" size={14}>חוזרת</Txt>
+      <Row gap={8} style={{ flexWrap: 'wrap' }}>
+        <Chip label="לא חוזרת" selected={!repeat} onPress={() => setRepeat(undefined)} />
+        {REPEATS.map((r) => (
+          <Chip key={r.id} label={r.label} selected={repeat === r.id} onPress={() => { setRepeat(r.id); if (!date) setDate(shortDate(today())); }} />
         ))}
       </Row>
       <Toggle label="הבוס של היום" description="המשימה הכי קשה ביום – שווה XP כפול" value={boss} onChange={setBoss} />
